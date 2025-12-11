@@ -91,5 +91,54 @@ def create_model(input_shape: int | tuple = 784, num_classes:int = 10):
     
     return model
 
+def setup_early_stopping():
 
+    """Overfitting riskinin onune gecmek icin erken durdurma callback'ini olusturur """
 
+    try:
+
+        early_stopping = EarlyStopping(
+
+            monitor = 'val_loss',
+
+            patience = 3,
+
+            restore_best_weights = True
+
+        )
+
+        logging.info("EarlyStopping callback successfully initialized.")
+
+        return early_stopping
+
+    except Exception as err:    
+
+        logging.error(f"[ERR] An unexpected error occured: {err}")
+
+        return None
+
+    
+
+    
+
+def setup_checkpoint():
+
+    try:
+
+        checkpoint = ModelCheckpoint(
+
+            "ann_best_model.h5", 
+
+            monitor = 'val_loss',
+
+            save_best_only = True
+
+        )
+
+        logging.info("ModelCheckpoint callback successfully initialized.")
+
+        return checkpoint
+
+    except Exception as err:
+
+        logging.error(f"[ERR] An unexpected error occured: {err}")
