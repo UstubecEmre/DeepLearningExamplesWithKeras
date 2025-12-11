@@ -1,0 +1,65 @@
+#%% import required libraries (Gerekli kutuphaneleri iceriye aktaralım)
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns 
+import tensorflow 
+from tensorflow.keras.datasets import mnist
+from tensorflow.keras.utils import to_categorical # kategorik verilere cevirme
+from tensorflow.keras.callbacks import EarlyStopping, ModelCheckpoint 
+from tensorflow.keras.models import Sequential # sirali model
+from tensorflow.keras.layers import Dense # bagli katmanlar
+from tensorflow.keras.models import load_model # load model
+
+import warnings 
+warnings.filterwarnings("ignore")
+
+
+import logging 
+#%% load dataset 
+def load_dataset():
+    try:
+        (X_train, y_train), (X_test, y_test) = mnist.load_data()
+        logging.info("MNIST Dataset Loaded")
+        return X_train, y_train, X_test, y_test
+    except Exception as err:
+        logging.error(f"[ERROR] An Unexpected Error Occured: {err}")
+
+def show_some_images(X_train,
+                     y_train, 
+                     plot: bool = False, num_image: int = 6):
+    
+    if X_train is None or y_train is None:
+        logging.warning("[WARNING] X_train or y_train cannot be empty")
+        
+    if not isinstance(plot, bool):
+        logging.warning("[WARNING]'plot' argument must be a boolean")
+    
+    if not isinstance(num_image, int):
+        logging.warning("[WARNING] 'num_image' argument must be an integer")
+    if plot:
+        logging.info("[INFO] MNIST data is being visualized.")
+        plt.figure(figsize = (10, 5))
+        for idx in range(num_image):
+            plt.subplot(2, 3, idx + 1)    
+            plt.imshow(X_train[idx], cmap = "gray")
+            plt.title(f"Index: {idx}, label: {y_train[idx]}")
+            plt.axis("off")
+        plt.show()
+
+def normalize_images(X_train, X_test, y_train, y_test):
+    if X_train is None or X_test is None or y_train is None or y_test is None:
+        logging.warning("[WARNING] 'X_train', 'X_test', 'y_train' or 'y_test' cannot be empty")
+    
+    try:
+        # divide by 255
+        X_train = X_train.reshape((X_train.shape[0], X_train.shape[1] * X_train.shape[2])).astype('float32') / 255
+        X_test = X_test.reshape((X_test.shape[0], X_test.shape[1] * X_test.shape[2])).astype('float32') / 255
+        
+        # to categorical = apply one hot encoding
+        y_train = to_categorical(y_train, 10) # 10: num_classes
+        y_test = to_categorical(y_test, 10)
+        return X_train, X_test, y_train, y_test
+    except Exception as err:
+        logging.error(f"[ERROR] An unexpected error occured: {err}")
+                      
