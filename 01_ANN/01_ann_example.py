@@ -221,7 +221,7 @@ def main():
                      num_image = 6)
     
     # 3. Normalize and standardize features and target
-    X_train_norm, X_test_norm, y_train_norm, y_test_norm = normalize_images(X_train= X_train, X_test= X_test, y_train= y_train, y_test= y_test)
+    X_train_norm, X_test_norm, y_train_cat, y_test_cat = normalize_images(X_train= X_train, X_test= X_test, y_train= y_train, y_test= y_test)
 
     # 4. create model 
     model = create_model(input_shape= 784, num_classes= 10)
@@ -233,14 +233,14 @@ def main():
     # 6.train model
     history = train_model(model, 
                           X_train= X_train_norm,
-                          y_train = y_train_norm,
+                          y_train = y_train_cat,
                           callbacks = [early_stopping],
                           epochs= 10,
                           batch_size= 64,
                           validation_split= 0.2)    
     
     # 7. evaluate model
-    test_loss, test_acc = evaluate_model(model, X_test_norm, y_test_norm)
+    test_loss, test_acc = evaluate_model(model, X_test_norm, y_test_cat)
     
     # 8. visualize model metrics
     visualize_model_metrics(history= history, plot = True)
