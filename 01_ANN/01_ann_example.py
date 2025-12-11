@@ -142,3 +142,46 @@ def setup_checkpoint():
     except Exception as err:
 
         logging.error(f"[ERR] An unexpected error occured: {err}")
+
+
+# model training
+def train_model(model, 
+                X_train, 
+                y_train,
+                calbacks: list, 
+                epochs: int = 10,
+                batch_size: int = 64,
+                validation_split:float = 0.2,
+                ):
+
+    if model is None:
+        logging.warning("[WARNING] 'model' argument cannot be empty")
+    
+    if X_train is None or y_train is None:
+        logging.warning("[WARNING] 'X_train' or 'y_train' argument cannot be empty")
+
+    if not isinstance(calbacks, (list, tuple)):
+        logging.warning("[WARNING] 'callbacks' argument must be a list or tuple")
+    
+    if not isinstance(epochs, int):
+        logging.warning("[WARNING] 'epochs' argument must be a integer")
+    
+    if not isinstance(validation_split , float):
+        logging.warning("'validation_split' argument must be a float")
+
+    try:
+        history = model.fit(
+            X_train,
+            y_train,
+            epochs = epochs,
+            batch_size = batch_size,
+            validation_split = validation_split,
+            callbacks = calbacks
+
+        )
+        logging.info("[INFO] Model trained succesfully")
+        return history
+
+    except Exception as err:
+        logging.error(f"[ERR] An unexpected error occured: {err}")
+        return None
