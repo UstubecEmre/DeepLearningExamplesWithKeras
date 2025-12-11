@@ -92,55 +92,32 @@ def create_model(input_shape: int | tuple = 784, num_classes:int = 10):
     return model
 
 def setup_early_stopping():
-
     """Overfitting riskinin onune gecmek icin erken durdurma callback'ini olusturur """
 
     try:
-
         early_stopping = EarlyStopping(
-
             monitor = 'val_loss',
-
             patience = 3,
-
             restore_best_weights = True
 
         )
-
         logging.info("EarlyStopping callback successfully initialized.")
-
         return early_stopping
-
     except Exception as err:    
-
         logging.error(f"[ERR] An unexpected error occured: {err}")
-
         return None
 
-    
-
-    
 
 def setup_checkpoint():
-
     try:
-
         checkpoint = ModelCheckpoint(
-
             "ann_best_model.h5", 
-
             monitor = 'val_loss',
-
             save_best_only = True
-
         )
-
         logging.info("ModelCheckpoint callback successfully initialized.")
-
         return checkpoint
-
     except Exception as err:
-
         logging.error(f"[ERR] An unexpected error occured: {err}")
 
 
@@ -148,7 +125,7 @@ def setup_checkpoint():
 def train_model(model, 
                 X_train, 
                 y_train,
-                calbacks: list, 
+                callbacks: list, 
                 epochs: int = 10,
                 batch_size: int = 64,
                 validation_split:float = 0.2,
@@ -160,7 +137,7 @@ def train_model(model,
     if X_train is None or y_train is None:
         logging.warning("[WARNING] 'X_train' or 'y_train' argument cannot be empty")
 
-    if not isinstance(calbacks, (list, tuple)):
+    if not isinstance(callbacks, (list, tuple)):
         logging.warning("[WARNING] 'callbacks' argument must be a list or tuple")
     
     if not isinstance(epochs, int):
@@ -176,7 +153,7 @@ def train_model(model,
             epochs = epochs,
             batch_size = batch_size,
             validation_split = validation_split,
-            callbacks = calbacks
+            callbacks = callbacks
 
         )
         logging.info("[INFO] Model trained succesfully")
@@ -187,17 +164,86 @@ def train_model(model,
         return None
     
 
-def evaluate_model(history, X_train, y_train):
-    if history is None:
-        logging.warning("[WARNING] 'history' argument cannot be empty")
-        
-    if X_train is None or y_train is None:
-        logging.warning("[WARNING] 'X_train' or 'y_train'")
-        
+def evaluate_model(model, X_test, y_test):
+    if model is None:
+        logging.warning("[WARNING] 'model' argument cannot be empty")
+        return None, None
+    if X_test is None or y_test is None:
+        logging.warning("[WARNING] 'X_test' or 'y_test' arguments cannot be empty")
+        return None, None
     try:
-        test_loss , test_acc = history.evaluate(X_train, y_train)
+        test_loss , test_acc = model.evaluate(X_test, y_test)
         logging.info(f"Test Loss Score: {test_loss}\nTest Accuracy Score: {test_acc}")
         return test_loss, test_acc 
     except Exception as err:
         logging.error(f"[ERR] An unexpected error occured: {err}")
+        return None, None 
+
+def visualize_model_metrics(history, plot:bool = False):
+    if history is None:
+        logging.warning("'history' cannot be empty")
+        return 
+    
+    if plot:
+        logging.info("[INFO] Visualizing Model Metrics (Accuracy and Loss)")
+        plt.figure(figsize = (12, 8))
+        plt.plot(history.history["accuracy"], marker = "o", label = "Training Accuracy")
+        plt.plot(history.history["val_accuracy"], marker = "o", label = "Validation Accuracy")
+        plt.title("ANN Accuracy on MNIST Dataset")
+        plt.xlabel("Epochs")
+        plt.ylabel("Accuracy")
+        plt.legend()
+        plt.grid(True)
+        plt.show()
         
+        # visualize training and validation loss
+        plt.figure(figsize = (12, 8))
+        plt.plot(history.history["loss"], marker = "o", label = "Training Loss")
+        plt.plot(history.history["val_loss"], marker = "o", label = "Validation Loss")
+        plt.title("ANN Loss Scores on MNIST Dataset")
+        plt.xlabel("Epochs")
+        plt.ylabel("Loss")
+        plt.legend()
+        plt.grid(True)
+        plt.show()
+    logging.warning("If you want to visualize, you can change 'plot' argument to True")
+    
+
+
+def main():
+    # 1.Load dataset
+    X_train, y_train, X_test, y_test = load_dataset()
+    
+    # 2. show some images
+    show_some_images(X_train = X_train,
+                     y_train= y_train,
+                     plot = True,
+                     num_image = 6)
+    
+    # 3. Normalize and standardize features and target
+    X_train_norm, X_test_norm, y_train_norm, y_test_norm = normalize_images(X_train= X_train, X_test= X_test, y_train= y_train, y_test= y_test)
+
+    # 4. create model 
+    model = create_model(input_shape= 784, num_classes= 10)
+    
+    # 5. define callbacks
+    early_stopping = setup_early_stopping()
+    # checkpoint = setup_checkpoint() 
+    
+    # 6.train model
+    history = train_model(model, 
+                          X_train= X_train_norm,
+                          y_train = y_train_norm,
+                          callbacks = [early_stopping],
+                          epochs= 10,
+                          batch_size= 64,
+                          validation_split= 0.2)    
+    
+    # 7. evaluate model
+    test_loss, test_acc = evaluate_model(model, X_test_norm, y_test_norm)
+    
+    # 8. visualize model metrics
+    visualize_model_metrics(history= history, plot = True)
+    
+if __name__ == "__main__":
+    main()
