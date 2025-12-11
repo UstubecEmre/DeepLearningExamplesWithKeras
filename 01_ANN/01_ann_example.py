@@ -62,4 +62,34 @@ def normalize_images(X_train, X_test, y_train, y_test):
         return X_train, X_test, y_train, y_test
     except Exception as err:
         logging.error(f"[ERROR] An unexpected error occured: {err}")
-                      
+
+
+def create_model(input_shape: int | tuple = 784, num_classes:int = 10):
+    if not isinstance(input_shape, (int, tuple)):
+        logging.warning("[WARNING] 'input_shape' argument must be an integer or a tuple")
+    
+    if not isinstance(num_classes, int):
+        logging.warning("[WARNING] 'num_classes' argument must be an integer")
+        
+    model = Sequential()
+    # first layer : 512 cell, Relu activation function, input_size = 28*28
+    model.add(Dense(512, activation = 'relu', input_shape = (input_shape, )))    
+    
+    # second layer: 256 cell , activation tanh or relu
+    model.add(Dense(256, activation = 'tanh'))
+    
+    # output layer => activation = softmax
+    model.add(Dense(10, activation = 'softmax'))
+    # show summary of model
+    model.summary()   
+    # compile model : optimizer => adam , loss => categorical_crossentropy , metric => accuracy
+    history = model.compile(
+        optimizer = 'adam',
+        loss = 'categorical_crossentropy',
+        metrics= ['accuracy']
+    )
+    
+    return model
+
+
+
