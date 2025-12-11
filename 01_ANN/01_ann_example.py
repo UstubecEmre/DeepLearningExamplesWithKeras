@@ -185,3 +185,19 @@ def train_model(model,
     except Exception as err:
         logging.error(f"[ERR] An unexpected error occured: {err}")
         return None
+    
+
+def evaluate_model(history, X_train, y_train):
+    if history is None:
+        logging.warning("[WARNING] 'history' argument cannot be empty")
+        
+    if X_train is None or y_train is None:
+        logging.warning("[WARNING] 'X_train' or 'y_train'")
+        
+    try:
+        test_loss , test_acc = history.evaluate(X_train, y_train)
+        logging.info(f"Test Loss Score: {test_loss}\nTest Accuracy Score: {test_acc}")
+        return test_loss, test_acc 
+    except Exception as err:
+        logging.error(f"[ERR] An unexpected error occured: {err}")
+        
