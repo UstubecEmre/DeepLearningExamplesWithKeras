@@ -291,3 +291,97 @@ def train_model(model,
         
     
 #%% test model and evaluate performance
+
+def evaluate_model(model, X_test_norm:np.ndarray, y_test_cat:np.ndarray):
+    """CNN modelin basarisini test edecegiz"""
+    if model is None:
+        logging.warning("[WARNING] 'model' argument cannot be None")
+        return None, None
+        
+    if X_test_norm is None or not isinstance(X_test_norm, np.ndarray):
+        logging.warning("[WARNING] 'X_test_norm' must be a non-None NumPy array")
+        return None, None
+    
+    if y_test_cat is None or not isinstance(y_test_cat, np.ndarray):
+        logging.warning("[WARNING] 'y_test_cat' must be a non-None NumPy array")
+        return None,None
+    try:
+        logging.info("[INFO] The Model is making predictions")
+        y_pred = model.predict(X_test_norm)
+        y_pred_class = np.argmax(y_pred, axis = 1) # tahmin edilen siniflar
+        y_true = np.argmax(y_test_cat, axis = 1)
+        return y_pred_class, y_true 
+    except Exception as err:
+        logging.error(f"[ERR] Model evaluation failed: {err}")
+        return None, None 
+
+def show_classification_report(y_true: np.ndarray, y_pred_class:np.ndarray , target_names: list | tuple):
+    if target_names is None or not isinstance(target_names, (list, tuple)):
+        logging.warning("[WARNING] 'target_names' must be a non-None list or tuple")
+        return None 
+    
+    if y_true is None or not isinstance(y_true, np.ndarray):
+        logging.warning("[WARNING] 'y_true' must be non-None NumPy array")
+        return None 
+    
+    if y_pred_class is None or not isinstance(y_pred_class, np.ndarray):
+        logging.warning("[WARNING] 'y_pred_class' must be non-None NumPy array")
+        return None 
+    
+
+    try:
+        logging.info("[INFO] Classification report is being displayed")
+        report = classification_report(y_true,
+                                       y_pred_class,
+                                        target_names= target_names)
+        
+        return report 
+    except Exception as err:
+        logging.error(f"[ERR] Classification report could not be generated: {err}")
+        return None 
+
+def visualize_metrics(history, plot: bool = False):
+    if history is None:
+        logging.warning("[WARNING] 'history' cannot be None")
+        return 
+    
+    if not isinstance(plot, bool):
+        logging.warning("[WARNING] 'plot' argument must be a boolean")
+    
+    try:
+        if plot:
+            logging.info("Train Loss and Validation Loss Metrics are plotted")
+            plt.figure(figsize = (12, 8))
+            
+            # Loss metrics
+            plt.subplot(1, 2, 1)
+            plt.plot(history.history["loss"], marker = "o",color = "red",  label = "Train Loss")
+            plt.plot(history.history["val_loss"],marker = "o", color = "maroon", label = "validation Loss")
+            plt.xlabel("Epochs")
+            plt.ylabel("Loss")
+            plt.title("Training and Validation Loss")
+            plt.legend()
+            plt.grid()
+            
+            # logging.info("[INFO] Loss metrics were visualized")
+            # Accuracy metrics
+            plt.subplot(1, 2, 2)
+            # plt.figure(figsize = (12, 8))
+            plt.plot(history.history["accuracy"], marker = "o", color = "green", label = "Train Accuracy")
+            plt.plot(history.history["val_accuracy"],marker = "o", color = "darkforestgreen",   label = "Validation Accuracy")
+            plt.xlabel("Epochs")
+            plt.ylabel("Accuracy")
+            plt.title("Training and Validation Accuracy")
+            plt.legend()
+            plt.grid()
+            
+            
+            plt.tight_layout()
+            plt.show()
+            logging.info("[INFO] Loss and Accuracy metrics were successfully visualized.")
+        else:
+            logging.warning("Visualization skipped. To plot metrics, set 'plot' argument to True")
+    except Exception as err:
+        logging.error(f"[ERR] Metrics Visualization failed")
+        return 
+            
