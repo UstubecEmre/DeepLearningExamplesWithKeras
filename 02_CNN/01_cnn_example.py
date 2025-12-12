@@ -11,7 +11,7 @@ import seaborn as sns
 from tensorflow.keras.datasets import cifar10
 from tensorflow.keras.utils import to_categorical 
 from tensorflow.keras.models import Sequential # sirali model fully connected layer
-from tensorflow.keras.layers import Conv2D, MaxPooling2D # Feature extaction
+from tensorflow.keras.layers import Conv2D, MaxPooling2D, BatchNormalization # Feature extaction
 from tensorflow.keras.layers import Flatten, Dense, Dropout # classification
 from tensorflow.keras.optimizers import RMSprop
 from tensorflow.keras.preprocessing.image import ImageDataGenerator # data augmentation
@@ -34,39 +34,67 @@ def load_cifar10() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     try:
         (X_train, y_train), (X_test, y_test) = cifar10.load_data()
-        logging.info("Dataset loaded successfully")
+        logging.info("[INFO] Dataset loaded successfully")
         return X_train, y_train, X_test, y_test 
     except Exception as err:
         logging.error(f"[ERR] Dataset could not be loaded: {err}")
         return None, None, None, None 
 
 
+def visualize_some_image(X_train:np.ndarray, y_train:np.ndarray ,class_labels:list | tuple, plot: bool = False):
+    """CIFAR10 veri setinde yer alan bazi gorselleri gorsellestirir"""
+    if X_train is None or not isinstance(X_train, np.ndarray):
+        logging.warning("[WARNING] 'X_train' must be a non-None numpy array")
+        return 
+    if y_train is None or not isinstance(y_train, np.ndarray):
+        logging.warning("[WARNING] 'y_train' must be a non-None numpy array")
+        return  
+    
+    if class_labels is None or not isinstance(class_labels, (list, tuple)):
+        logging.warning("[WARNING] 'class_labels' argument must be a list or tuple")
+        return 
+    
+    if not isinstance(plot, bool):
+        logging.warning("[WARNING] 'plot' argument must be a boolean")
+    
+    if plot:
+        fig, axes = plt.subplots(1, 5, figsize = (12,6))
+        for idx in range(5): # num_image
+            axes[idx].imshow(X_train[idx])
+            label = class_labels[int(y_train[idx])]
+            axes[idx].set_title(label)
+            axes[idx].axis("off")
+        plt.tight_layout()
+        plt.show()
+    logging.warning("If you want to see images on CIFAR10, you can change 'plot' argument to True")
+
+#%% preprocessing => Normalization, one-hot encoding, data augmentation
 def normalize_dataset(X_train:np.ndarray, y_train: np.ndarray, X_test:np.ndarray, y_test:np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Tip korumali olacak sekilde veri setindeki 3 kanal renkli verileri normalize eder """
     if X_train is None or not isinstance(X_train, np.ndarray):
-        logging.warning("'X_train' must be a non-None numpy array")
+        logging.warning("[WARNING] 'X_train' must be a non-None numpy array")
         return None, None, None, None 
     
     
     if X_test is None or not isinstance(X_test, np.ndarray):
-        logging.warning("'X_test' must be a non-None numpy array")
+        logging.warning("[WARNING] 'X_test' must be a non-None numpy array")
         return None, None, None, None
     
     if y_train is None or not isinstance(y_train, np.ndarray):
-        logging.warning("'y_train' must be a non-None numpy array")
+        logging.warning("[WARNING] 'y_train' must be a non-None numpy array")
         return None, None, None, None 
     
     if y_test is None or not isinstance(y_test, np.ndarray):
-        logging.warning("'y_test' must be a non-None numpy array")
+        logging.warning("[WARNING] 'y_test' must be a non-None numpy array")
         return None, None, None, None
     try:
         # Goruntuyu 0-1 arasinda olmasini sagla yani normalize et
-        logging.info("Images in the dataset are normalized")
+        logging.info("[INFO] Images in the dataset are normalized")
         X_train_norm = X_train.astype("float32") / 255
         X_test_norm = X_test.astype("float32") / 255
         
         # one hot encoding
-        logging.info("Labels are converted to One-Hot Encoding")
+        logging.info("[INFO] Labels are converted to One-Hot Encoding")
         # 10 sinifli oldugu icin cikisi num_classes = 10 
         y_train_cat = to_categorical(y_train, 10) 
         y_test_cat = to_categorical(y_test, 10)
@@ -76,14 +104,52 @@ def normalize_dataset(X_train:np.ndarray, y_train: np.ndarray, X_test:np.ndarray
         logging.error(f"[ERR] Normalization/Encoding Failed: {err}")
         return None, None, None, None 
 
-#%% preprocessing => Normalization, one-hot encoding, data augmentation
 
 
-
+def augment_data(X_train_norm: np.ndarray, 
+                 rotation_range : int = 20,
+                 height_shift_range : float = 0.2,
+                 width_shift_range: float =  0.2,
+                 shear_range : float = 0.2,
+                 zoom_range: float = 0.2,
+                 horizontal_flip: bool = True,
+                 fill_mode: str = 'nearest'
+                 ):
+    if X_train_norm is None or not isinstance(X_train_norm, np.ndarray):
+        logging.warning("[WARNING] 'X_train_norm' must be a non-None numpy array")
+        return None
+    
+    if not isinstance(rotation_range, int):
+        logging.warning("[WARNING] 'rotation_range' argument must be an integer")
+        return None 
+    if not isinstance(height_shift_range, float) or \
+        not isinstance(width_shift_range,float) or \
+        not isinstance(shear_range, float) or \
+        not isinstance(zoom_range, float):
+        logging.warning("[WARNING] 'height_shift_range', 'width_shift_range', 'shear_range', 'zoom_range' arguments must be a float")
+        return None
+    try:
+        # Veri artirimi gerceklestirelim
+        logging.info("Initializing ImageDataGenerator for augmentation...") 
+        datagen = ImageDataGenerator(
+            rotation_range = rotation_range,
+            width_shift_range = width_shift_range,
+            height_shift_range = height_shift_range,
+            shear_range = shear_range,
+            zoom_range = zoom_range,
+            horizontal_flip = True,
+            fill_mode = fill_mode
+        )
+        datagen.fit(X_train_norm)
+        # egitim veri seti uzerinde basariyle egitildi
+        logging.info("ImageDataGenerator successfully fitted to training data")
+        return datagen 
+    except Exception as err:
+        logging.error("[ERR] Data augmentation failed")
+        return None 
 
 #%% Create, compile and train model
 
-
-
-
+        
+    
 #%% test model and evaluate performance
