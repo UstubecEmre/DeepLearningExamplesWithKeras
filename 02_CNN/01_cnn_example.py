@@ -149,7 +149,145 @@ def augment_data(X_train_norm: np.ndarray,
         return None 
 
 #%% Create, compile and train model
+def create_model(input_shape: tuple,
+                 num_classes :int = 10,
+                 pool_size: tuple = (2, 2)):
+    """CNN modeli olusturur 
+    Arguments:
+        input_shape: tuple (width, height, channels) input size 
+        num_classes: int, number of classes (for CIFAR10, 10)
+        pool_size : tuple, The size of the MaxPooling layers.
+    Returns:
+        model: tensorflow.keras.Model, returns compiled CNN model
+    
+    """
+    
+    if input_shape is None or not isinstance(input_shape, tuple):
+        logging.warning("[WARNING] 'input_shape' argument must be a non-None tuple")
+        return None 
+    
+    if num_classes is None or not isinstance(num_classes, int):
+        logging.warning("[WARNING] 'num_classes' argument must be a non-None integer")
+        return None 
+    
+    if pool_size is None or not isinstance(pool_size, tuple):
+        logging.warning("[WARNING] 'pool_size' argument must be a non-None tuple")
+        return None 
+    try:
+        # define base model 
+        model = Sequential()
+        
+        # Layers for Feature Extraction
+        ## CONV Layer => relu activation func => CONV layer => relu activation func => Pooling layer => Dropout layer
+        model.add(Conv2D(32, (3 , 3), padding = "same", activation = "relu", input_shape = input_shape))
+        model.add(BatchNormalization())
+        
+        model.add(Conv2D(32, (3, 3), activation = "relu"))
+        model.add(BatchNormalization())
+        # Add MaxPooling2D layer
+        model.add(MaxPooling2D(pool_size = pool_size))
+        
+        # Add Dropout layer
+        model.add(Dropout(0.25))
+        
+        ## CONV Layer => relu activation func => Conv Layer => relu activation func => Pooling layer => Dropout layer
+        model.add(Conv2D(64, (3, 3), padding = 'same', activation = 'relu'))
+        model.add(BatchNormalization())
+        
+        model.add(Conv2D(64, (3, 3), activation = 'relu'))
+        model.add(BatchNormalization())
+        
+        model.add(MaxPooling2D(pool_size = pool_size))
+        model.add(Dropout(0.3))
+        
+        # Layers for Classification
+        ## Flatten => Dense => relu activation function => Dropout => Dense(Output layer)
+    
+        model.add(Flatten()) # tek boyuta indirge
+        
+        model.add(Dense(512, activation = "relu"))
+        
+        # add a Dropout layer to prevent overfitting
+        model.add(Dropout(0.4))
+        
+        # add output layer
+        model.add(Dense(10, activation = "softmax"))
+        
+        # show summary of model
+        model.summary()
+        
+        # compile model
+        model.compile(
+            optimizer = RMSprop(learning_rate = 0.0001,
+                                decay = 1e-6),
+            loss = "categorical_crossentropy",
+            metrics = ["accuracy"]
+        )
+        
+        
+        return model 
+    except Exception as err:
+        logging.error(f"[ERR] Model could not created: {err}")  
 
+
+def train_model(model,
+                datagen, 
+                X_train_norm: np.ndarray,
+                y_train_cat: np.ndarray, 
+                validation_data: tuple,
+                batch_size: int= 64,
+                epochs : int = 50,
+                ):
+    
+    if model is None:
+        logging.warning("[WARNING] 'model' argument cannot be None")
+        return None 
+    
+    if X_train_norm is None or not isinstance(X_train_norm, np.ndarray):
+        logging.warning("[WARNING] 'X_train_norm' must be non-None NumPy array")
+        return None 
+    
+    if y_train_cat is None or not isinstance(y_train_cat, np.ndarray):
+        logging.warning("[WARNING] 'y_train_cat' must be non-None NumPy array")
+        return None 
+    
+    if datagen is None:
+        logging.warning("[WARNING] 'datagen' argument cannot be None")
+        return None 
+    
+    if not isinstance(batch_size, int):
+        logging.warning("[WARNING] 'batch_size' argument must be an integer")
+        return None
+    
+    if not isinstance(epochs, int):
+        logging.warning("[WARNING] 'epochs' argument must be an integer")
+        return None
+    
+    if validation_data is None or not isinstance(validation_data, tuple):
+        logging.warning("[WARNING] 'validation_data' must be a non-None tuple")
+        return None 
+    
+    try:
+        """Model egitimini gerceklestirelim"""
+        steps_per_epoch = X_train_norm.shape[0] // batch_size
+        logging.info(f"Training started. Steps per epoch: {steps_per_epoch}")
+        
+        history = model.fit(
+            datagen.flow(
+                X_train_norm, 
+                y_train_cat,
+                batch_size = batch_size
+                ),
+            epochs = epochs,
+            steps_per_epoch = steps_per_epoch,
+            validation_data = validation_data 
+        )
+        
+        logging.info("Model training completed successfully.")
+        return history
+    except Exception as err:
+        logging.error(f"[ERR] Model training failed: {err}")
+        return None 
         
     
 #%% test model and evaluate performance
