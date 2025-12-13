@@ -21,8 +21,17 @@ import warnings
 warnings.filterwarnings("ignore") 
 import logging 
 
-#%% load dataset
 
+from pathlib import Path 
+import joblib
+
+
+
+#%% Project root
+PROJECT_ROOT = Path(__file__).resolve().parent.parent # KERASDERINOGRENME
+MODELS_PATH = PROJECT_ROOT / "models"
+
+#%% load dataset
 def load_cifar10() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """ 
     Keras/Tensorflow kütüphanesinde yer alan cifar10 veri setini yükler
@@ -41,7 +50,7 @@ def load_cifar10() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         return None, None, None, None 
 
 
-def visualize_some_image(X_train:np.ndarray, y_train:np.ndarray ,class_labels:list | tuple, plot: bool = False):
+def visualize_some_images(X_train:np.ndarray, y_train:np.ndarray ,class_labels:list | tuple, plot: bool = False) -> None:
     """CIFAR10 veri setinde yer alan bazi gorselleri gorsellestirir"""
     if X_train is None or not isinstance(X_train, np.ndarray):
         logging.warning("[WARNING] 'X_train' must be a non-None numpy array")
@@ -114,7 +123,7 @@ def augment_data(X_train_norm: np.ndarray,
                  zoom_range: float = 0.2,
                  horizontal_flip: bool = True,
                  fill_mode: str = 'nearest'
-                 ):
+                 ) -> ImageDataGenerator | None:
     if X_train_norm is None or not isinstance(X_train_norm, np.ndarray):
         logging.warning("[WARNING] 'X_train_norm' must be a non-None numpy array")
         return None
@@ -151,7 +160,7 @@ def augment_data(X_train_norm: np.ndarray,
 #%% Create, compile and train model
 def create_model(input_shape: tuple,
                  num_classes :int = 10,
-                 pool_size: tuple = (2, 2)):
+                 pool_size: tuple = (2, 2)): #  -> Model | None:
     """CNN modeli olusturur 
     Arguments:
         input_shape: tuple (width, height, channels) input size 
@@ -315,7 +324,7 @@ def evaluate_model(model, X_test_norm:np.ndarray, y_test_cat:np.ndarray):
         logging.error(f"[ERR] Model evaluation failed: {err}")
         return None, None 
 
-def show_classification_report(y_true: np.ndarray, y_pred_class:np.ndarray , target_names: list | tuple):
+def show_classification_report(y_true: np.ndarray, y_pred_class:np.ndarray , target_names: list | tuple) -> str | None:
     if target_names is None or not isinstance(target_names, (list, tuple)):
         logging.warning("[WARNING] 'target_names' must be a non-None list or tuple")
         return None 
@@ -384,4 +393,35 @@ def visualize_metrics(history, plot: bool = False):
     except Exception as err:
         logging.error(f"[ERR] Metrics Visualization failed")
         return 
+
+
+def save_metrics(model,
+                 history, 
+                 cls_report: str | None,
+                 base_dir: str = "models"):
+    """
+    CNN modelini ve geçmişini kaydeder. Modelin sınıflandırma raporunu
+    """
+    output_path = Path(base_dir)
+    output_path.mkdir(exist_ok= True)
+    
+    try:
+        # save model
+        model.save(output_path / "cifar10_cnn_model.h5")
+        logging.info(f"[INFO] CNN Model saved to {output_path / 'cifar10_cnn_model.h5'}")
+
+        # save training process
+        joblib.dump(history.history,
+                    output_path / "training_history.joblib")
+        logging.info(f"[INFO] History saved to {output_path / 'training_history.joblib'}")
+
+        # save classification report
+        if cls_report:
+            with open(output_path / 'cnn_classification_report.txt', 'w') as file:
+                file.write(cls_report)
+            logging.info(f"[INFO] Classification report saved to {output_path / 'cnn_classification_report.txt'}")
+    except Exception as err:
+            logging.error(f"[ERR] Saving results failed: {err}")
+        
+
             
