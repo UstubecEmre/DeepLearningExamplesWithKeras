@@ -13,7 +13,7 @@ from tensorflow.keras.utils import to_categorical
 from tensorflow.keras.models import Sequential # sirali model fully connected layer
 from tensorflow.keras.layers import Conv2D, MaxPooling2D, BatchNormalization # Feature extaction
 from tensorflow.keras.layers import Flatten, Dense, Dropout # classification
-from tensorflow.keras.optimizers import RMSprop
+from tensorflow.keras.optimizers.legacy import RMSprop # yeni sürümda bu şekilde olmalı, aksi takdirde hata ile karşılaşılır
 from tensorflow.keras.preprocessing.image import ImageDataGenerator # data augmentation
 
 from sklearn.metrics import classification_report, confusion_matrix
@@ -352,11 +352,11 @@ def show_classification_report(y_true: np.ndarray, y_pred_class:np.ndarray , tar
 def visualize_metrics(history, plot: bool = False):
     if history is None:
         logging.warning("[WARNING] 'history' cannot be None")
-        return 
+        return None
     
     if not isinstance(plot, bool):
         logging.warning("[WARNING] 'plot' argument must be a boolean")
-    
+        return None
     try:
         if plot:
             logging.info("Train Loss and Validation Loss Metrics are plotted")
@@ -387,6 +387,7 @@ def visualize_metrics(history, plot: bool = False):
             
             plt.tight_layout()
             plt.show()
+            plt.close()
             logging.info("[INFO] Loss and Accuracy metrics were successfully visualized.")
         else:
             logging.warning("Visualization skipped. To plot metrics, set 'plot' argument to True")
