@@ -423,5 +423,61 @@ def save_metrics(model,
     except Exception as err:
             logging.error(f"[ERR] Saving results failed: {err}")
         
-
+def cnn_pipeline():
+    # 1. Load dataset
+    X_train, y_train, X_test, y_test = load_cifar10()  
+    
+    # define class_labels 
+    class_labels = ["Airplane","Automobile", "Bird","Cat","Deer", "Dog", "Frog","Horse",
+                     "Ship", "Truck"]
+    # 2. Show some images
+    visualize_some_images(X_train= X_train,
+                          y_train = y_train,
+                          class_labels =class_labels,
+                          plot= True) 
+    
+    # 3. OHE and normalize features and target
+    X_train_norm, X_test_norm, y_train_cat, y_test_cat =  normalize_dataset(X_train= X_train,
+                                                                            y_train= y_train,
+                                                                            X_test= X_test,
+                                                                            y_test= y_test)
+    
+    # 4. Augment data
+    datagen = augment_data(X_train_norm=X_train_norm)
+    
+    # 5. Create a CNN model
+    model = create_model(input_shape= X_train_norm.shape[1:])
+    
+    # 6. Fit model
+    history = train_model(model= model,
+                          datagen= datagen,
+                          X_train_norm= X_train_norm,
+                          y_train_cat = y_train_cat,
+                          validation_data = (X_test_norm, y_test_cat)
+                          )
+    
+    # 7. Evaluate model
+    y_pred_class, y_true = evaluate_model(model = model, 
+                                          X_test_norm= X_test_norm,
+                                          y_test_cat= y_test_cat)
+    
+    cls_report = show_classification_report(y_true=y_true,
+                                            y_pred_class= y_pred_class,
+                                            target_names= class_labels)
+    print(cls_report)
+    
+    # 8. Visualize metrics
+    visualize_metrics(history= history,
+                      plot= True)
+    
+    
+    # 9. Save model and metrics
+    save_metrics(model = model,
+                 history= history,
+                 cls_report= cls_report,
+                 base_dir= MODELS_PATH)
+    
+    
+if __name__ == "__main__":
+    cnn_pipeline()
             
