@@ -232,3 +232,55 @@ def build_lstm_model(input_dim: int = 10000,
         return None 
 
 #%% evaluate model and visualize model metrics
+
+from tensorflow.keras import backend as K
+def f1_score(y_true, y_pred):
+    if y_true is None:
+        logging.warning("[WARNING] 'y_true' cannot be None")
+        return None 
+    
+    if y_pred is None:
+        logging.warning("[WARNING] 'y_pred' cannot be None")
+        return None 
+    
+    try:
+        y_pred = K.cast(y_pred) # tahminleri 0 - 1 arasina yuvarla
+        tp = K.sum(K.cast(y_true * y_pred, "float"), axis = 0) # true positive
+        fp = K.sum(K.cast((1-y_true) * y_pred, "float"), axis = 0)
+        fn = K.sum(K.cast((y_true) * (1 - y_pred), "float"), axis = 0)
+        precision = (fp) / (fp + tp + K.epsilon())
+        recall = (fp) / (fp + fn + K.epsilon())
+        
+        f1_score = (2 * precision * recall) / (precision + recall + K.epsilon())
+        return f1_score 
+    except Exception as err:
+        logging.error(f"[ERR] F1 Score could not be calculated")
+        return None 
+
+def setup_early_stopping(monitor: str = "val_accuracy",
+                         patience: int = 5,
+                         restore_best_weights: bool = True):
+    
+    if not isinstance(monitor, str):
+        logging.warning("[WARNING] 'monitor' argument must be a string (like 'val_loss', 'val_accuracy')")
+        return None 
+    
+    if not isinstance(patience, int) or (patience <= 0):
+        logging.warning("[WARNING] 'patience' argument must be a positive integer")
+        return None 
+    
+    if not isinstance(restore_best_weights, bool):
+        logging.warning("[WARNING] 'restore_best_weights' must be a boolean")
+        return None 
+    
+    try:
+        early_stopping = EarlyStopping(
+            monitor = monitor,
+            patience = patience, 
+            restore_best_weights = restore_best_weights
+        )
+        return early_stopping
+    except Exception as err:
+        logging.error(f"[ERR] EarlyStopping callbacks failed: {err}")
+        return None 
+    
