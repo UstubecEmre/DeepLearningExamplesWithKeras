@@ -401,7 +401,39 @@ def evaluate_model(model,
         logging.error(f"[ERR] Model evaluation failed: {err}")
         return None, None 
 
+def report_classification(y_true,
 
+                          y_pred):
+
+    if y_true is None:
+
+        logging.warning("[WARNING] 'y_true' argument cannot be None")
+
+        return None 
+
+    
+
+    if y_pred is None:
+
+        logging.warning("[WARNING] 'y_pred' argument cannot be None")
+
+        return None 
+
+
+
+    try:
+
+        clf_report = classification_report(y_true, y_pred)
+
+        logging.info(f"[INFO] Classification Report:\n{clf_report}")
+
+        return clf_report 
+
+    except Exception as err:
+
+        logging.error(f"[ERR] Classification report failed: {err}")
+
+        return None
 
 
 
