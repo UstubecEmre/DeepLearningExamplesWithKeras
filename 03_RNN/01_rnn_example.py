@@ -22,15 +22,25 @@ warnings.filterwarnings("ignore")
 import logging
 from pathlib import Path
 
+
+#%% Directories
+PROJECT_ROOT = Path(__file__).resolve().parent.parent # KERASDERINOGRENME
+MODELS_PATH = PROJECT_ROOT / "models"
+
+
 #%% load dataset
 def load_imdb_dataset(numwords:int = 10000)-> tuple[np.ndarray, np.ndarray, np.ndarray, np.andarray]:
     """IMDB veri setini yukler
     Arguments:
         numwords: int, number of most_frequencies words on dataset  
+        
     Returns:
         X_train: np.ndarray
+        
         y_train: np.ndarray
+        
         X_test:np.ndarray
+        
         y_test: np.ndarray 
     """
     
@@ -54,11 +64,14 @@ def preprocessed_features(X_train: np.ndarray,
 
     Arguments:
         X_train: np.ndarray, egitim seti icin boyutu esit uzunluga getirilecek olan NumPy dizisi
+        
         X_test: np.ndarray, test seti icin boyutu esit uzunluga getirilecek olan NumPy dizisi
+        
         maxlen: int , default 100, her bir dizinin esitlenecegi boyut tutari (maximum kelime uzunlugu)
         
     Returns:
         X_train_padded: np.ndarray, boyutu esitlenmis egitim seti oznitelikleri
+        
         X_test_padded: np.ndarray, boyutu esitlenmis test seti oznitelikleri
     
     """
@@ -86,9 +99,6 @@ def preprocessed_features(X_train: np.ndarray,
         return None, None
     
  
-
-
-
 #%% Create a model and compile 
 
 def build_rnn_model(hp, 
@@ -320,12 +330,141 @@ def train_model(tuner: kt.Tuner,
         return None 
     
     
-def find_best_model_and_evaluate():
-    pass 
-
-def visualize_roc_auc():
-    pass 
-
-def show_classification_report():
-    pass 
+def find_best_model_and_evaluate(tuner, num_models: int = 1):
+    if tuner is None:
+        logging.warning("[WARNING] 'tuner' cannot be None")
+        return None 
+    if not isinstance(num_models, int) or (num_models <=0):
+        logging.warning("[WARNING] 'num_models' must be a positive integer")
+        return None 
+    
+    try:
+        if not hasattr(tuner, "get_best_models"):
+            logging.warning("[WARNING] 'tuner' object does not have a get_best_models attribute")
+            return None 
+        
+        best_model = tuner.get_best_models(num_models = num_models)[0]
+        logging.info("[INFO] The Best model was found")
+        return best_model
+    except Exception as err:
+        logging.error(f"[ERR] The best model was not found")
+        return None 
 #%% Evaluate model
+
+def calc_metrics(best_model,
+                X_test_padded: np.ndarray, 
+                 y_test: np.ndarray,
+                 ):
+    if best_model is None:
+        logging.warning("[WARNING] 'best_model' cannot be None")
+        return None,None, None 
+    
+    if X_test_padded is None or not isinstance(X_test_padded, np.ndarray):
+        logging.warning("[WARNING] 'X_test_padded' must be a non-None NumPy array")
+        return None, None, None
+    
+    if y_test is None or not isinstance(y_test, np.ndarray):
+        logging.warning("[WARNING] 'y_test' must be a non-None NumPy array")
+        return None, None, None
+    
+    try:
+        if not hasattr(best_model, 'evaluate'):
+            logging.error(f"[ERR] 'best_model' argument does not have an evaluate attribute")
+            return None, None, None 
+        logging.info("[INFO] Model metrics calculated succesfully")
+        loss_val, acc_score, auc_score = best_model.evaluate(X_test_padded, y_test)
+        return loss_val, acc_score, auc_score
+    except Exception as err:
+        logging.error(f"[ERR] Model metrics could not be calculated")
+        return None, None, None 
+
+
+
+def predict_model(best_model, X_test_padded:np.ndarray, threshold: float = 0.5):
+    if best_model is None:
+        logging.warning("[WARNING] 'best_model' cannot be None")
+        return None, None
+    
+    if X_test_padded is None or not isinstance(X_test_padded, np.ndarray):
+        logging.warning("[WARNING] 'X_test_padded' must be a non-None NumPy array")
+        return None, None
+    
+    if not isinstance(threshold, float) or (threshold <=0 or threshold >=1):
+        logging.warning("[WARNING] 'threshold' must be between 0 and 1")
+        return None, None 
+    
+    try:
+        if not hasattr(best_model, "predict"):
+            logging.warning("[WARNING] 'best_model' argument does not predict attribute")
+            return None, None 
+        y_pred_proba = best_model.predict(X_test_padded)
+        y_pred= (y_pred_proba > threshold)
+        return y_pred_proba, y_pred
+    except Exception as err:
+        logging.error(f"[ERR] Model could not make a prediction")
+        return None, None
+    
+     
+def visualize_roc_auc(y_test:np.ndarray,
+                      y_pred_proba: np.ndarray,
+                      plot: bool = False):
+     
+    if y_test is None or not isinstance(y_test, np.ndarray):
+        logging.warning("[WARNING] 'y_test' argument must be non-None NumPy array")
+        return None
+    
+    if y_pred_proba is None or not isinstance(y_pred_proba, np.ndarray):
+        logging.warning("[WARNING] 'y_pred_proba' argument must be non-None NumPy array")
+        return None
+    
+    if not isinstance(plot, bool):
+        logging.warning("[WARNING] 'plot' argument must be a boolean")
+        return None 
+    
+    try:
+        fpr, tpr, _ = roc_curve(y_test, y_pred_proba)
+        roc_auc = auc(fpr, tpr)
+        
+        if plot:
+            logging.info("[INFO] 'ROC - AUC Curve is plotting ...'")
+            plt.figure(figsize = (12, 8))
+            plt.plot(fpr, tpr, color = "darkorange", lw = 2, label = "ROC Curve (area = %0.2f)" % roc_auc)
+            plt.plot([0, 1], [0, 1], color = "red", lw = 2, linestyle = "--")
+            plt.xlim([0, 1])
+            plt.ylim([0, 1.05])
+            plt.xlabel("False Positive Rate (FPR)")
+            plt.ylabel("True Positive Rate (TPR)")
+            plt.title("Receive Operating Characteristic (ROC) Curve")
+            plt.legend()
+            plt.show()
+            return roc_auc
+        else:
+            logging.warning("[WARNING] If you want to visualize roc-auc curve, you should change plot argument to True")
+            return roc_auc
+    except Exception as err:
+        logging.error(f"[ERR] ROC-AUC visualization failed: {err}")
+            
+        
+    
+def show_classification_report(y_test:np.ndarray,
+                               y_pred: np.ndarray):
+    if y_test is None or not isinstance(y_test, np.ndarray):
+        logging.warning("[WARNING] 'y_test' argument must be non-None NumPy array")
+        return None
+    
+    if y_pred is None or not isinstance(y_pred, np.ndarray):
+        logging.warning("[WARNING] 'y_pred' argument must be non-None NumPy array")
+        return None
+    
+    try:
+        logging.info("[INFO] A classification Report is being prepared")
+        clf_report = classification_report(y_true= y_test,
+                                           y_pred= y_pred)
+        return clf_report 
+    except Exception as err:
+        logging.error(f"[ERR] Classification report could not be prepared: {err}")
+        return None 
+
+
+
+
