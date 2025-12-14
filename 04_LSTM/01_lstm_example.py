@@ -59,6 +59,7 @@ def split_X_and_y(dataset):
         logging.error(f"[ERR] The dataset could not be splitted: {err}")
         return None, None 
 
+#%% apply preprocessing operations 
 
 def preprocessed_features(X, num_words: int = 10000, maxlen:int = 100):
     """  
@@ -128,15 +129,106 @@ def train_and_test_split(X_padded, y_encoded, test_size : float = 0.2, random_st
         logging.error(f"[ERR] Train and test split failed: {err}")
         return None, None, None, None
     
-#%% apply preprocessing operations 
+    
 
 
 
 
 #%% train and compile model
 
+def build_lstm_model(input_dim: int = 10000, 
+                     output_dim: int = 64,
+                     input_length: int = 100,
+                     units: int = 64,
+                     return_sequences: bool = False,
+                     dropout_rate: float = 0.5,
+                     output_units: int = 20):
+    
+    """ 
+    LSTM modeli olusturur.
+    
+    Arguments:
+        input_dim: int, Metindeki toplam benzersiz kelime sayisi
+         
+        output_dim: int, Kelime vektorlerinin boyutu
+        
+        input_length: int, Her giris metninin uzunlugu
+        
+        units: int, Modelde yer alacak noron sayisi
+        
+        return_sequences: bool, Model egitimindeki hangi adimlarin kaydedilecegi 
+        
+        dropout_rate: Dropout katmaninda rastgele sonumlenecek olan noron orani
+        
+        output_units: Cikti katmaninda yer alacak noron sayisi
 
+        Returns:
+            model: , LSTM modeli doner
+    
+    """
+    if not isinstance(input_dim, int) or (input_dim <=0):
+        logging.warning("[WARNING] 'input_dim' argument must be a positive integer")
+        return None 
+    
+    if not isinstance(input_length, int) or (input_length <=0):
+        logging.warning("[WARNING] 'input_length' argument must be a positive integer")
+        return None 
+    
+    if not isinstance(output_dim, int) or (output_dim <=0):
+        logging.warning("[WARNING] 'output_dim' argument must be a positive integer")
+        return None 
+    
+    if not isinstance(units, int) or (units <=0):
+        logging.warning("[WARNING] 'units' argument must be a positive integer")
+        return None 
 
-
+    if not isinstance(return_sequences, bool):
+        logging.warning("[WARNING] 'return_sequences' argument must be a boolean")
+        return None
+        
+    if not isinstance(dropout_rate, float) or (dropout_rate < 0 or dropout_rate >= 1):
+        logging.warning("[WARNING] 'dropout_rate' must be a float.(between 0 and 1)")
+        return None
+    
+    if not isinstance(output_units, int) or (output_units <=0):
+        logging.warning("[WARNING] 'units' argument must be a positive integer")
+        return None 
+    
+    if output_units != 20:
+        logging.warning(f"[WARNING] The 20 Newsgroups dataset has 20 classes. Output layer units should ideally be 20, but currently set to {output_units}.")
+    try:
+        # add SequentialModel
+        model = Sequential()
+        
+        # add Embedding layer
+        model.add(Embedding(
+            input_dim = input_dim,
+            output_dim = output_dim,
+            input_length = input_length
+        ))
+        
+        # add LSTM layer
+        model.add(LSTM(
+            units = units,
+            return_sequences = return_sequences
+        ))
+        
+        # add Dropout layer
+        model.add(Dropout(dropout_rate))
+        
+        # add Output layer
+        model.add(Dense(units = output_units, activation = "softmax"))
+        
+        # compile model
+        model.compile(
+            optimizer = "adam",
+            loss = "sparse_categorical_crossentropy",
+            metrics = ["accuracy"]
+        )
+        logging.info("[INFO] LSTM model builded successfully")
+        return model 
+    except Exception as err:
+        logging.error(f"[ERR] LSTM model failed: {err}")
+        return None 
 
 #%% evaluate model and visualize model metrics
