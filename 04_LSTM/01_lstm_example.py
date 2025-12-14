@@ -481,7 +481,80 @@ def visualize_model_metrics(history,
         
 
 
+def run_full_lstm_pipeline():
+    # 1. Load dataset
+    news20 = load_dataset()
     
+    if news20 is None:
+        logging.warning("[WARNING] Dataset could not be loaded. Pipeline failed!")
+        return False 
+
+    # 2. Split X and y
+    X, y = split_X_and_y(dataset = news20)
     
-        
+    if X is None:
+        logging.warning("[WARNING] Splitting into X and y failed. Pipeline failed!")
+        return None 
+
+    # 3. preprocessed features
+    X_padded = preprocessed_features(X = X)
+    y_encoded = encode_targets(y )
+
+    if X_padded is None or y_encoded is None:
+        logging.warning("[WARNING] 'X_padded' or 'y_encoded' cannot be None. Pipeline failed!")
+        return None 
+    
+    # 4. train test split
+    X_train, X_test, y_train, y_test = train_and_test_split(X_padded= X_padded,
+                                                            y_encoded= y_encoded)
+
+    if X_train is None:
+        logging.warning("[WARNING] 'X_train' cannot be None. Pipeline failed!")
+        return None 
+
+    
+    # 5. build LSTM model
+    model = build_lstm_model()
+    if model is None:
+        logging.warning("[WARNING] model cannot be None. Pipeline failed!")
+        return None 
+
+    # 6. Define earlystopping callback
+    
+    early_stopping = setup_early_stopping()
+    callbacks_list = [early_stopping]
+
+    # 7. define history object
+    history = train_lstm_model(model = model,
+                               X_train= X_train,
+                               y_train = y_train,
+                               callbacks= callbacks_list)
+    
+    if history is None:
+        logging.warning("[WARNING] 'history' cannot be None. Pipeline failed!")
+        return None 
+
+    # 8. Make a prediction
+    y_pred_proba, y_pred_classes = make_predict(model = model,
+                                                X_test= X_test)
+
+    if y_pred_proba is None:
+        logging.warning("[WARNING] 'y_pred' cannot be None. Pipeline failed!")
+        return None 
+    
+    # 9. Evaluate model (classification_report, loss, accuracy metrics, history.history)
+    clf_report = report_classification(y_true= y_test,
+                                       y_pred = y_pred_proba)
+    # print("Classification Report:\n",clf_report)
+    loss, accuracy = evaluate_model(model = model,
+                                    X_test= X_test,
+                                    y_test = y_test)
+    # print(f"Loss: {loss:.3f}\nAccuracy: {accuracy:.3f}"")
+    # Visualize model metrics    
+    visualize_model_metrics(history= history,
+                            plot = True)
+       
+    
+if __name__ == "__main__":
+    run_full_lstm_pipeline()
     
