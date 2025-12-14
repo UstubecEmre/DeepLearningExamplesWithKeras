@@ -335,3 +335,73 @@ def train_lstm_model(model,
             return None 
     except Exception as err:
         logging.error(f"[ERR] Model training failed : {err}")
+        
+
+def evaluate_model(model,
+                   X_test,
+                   y_test):
+    if model is None:
+        logging.warning("[WARNING] 'model' cannot be None")
+        return None, None
+    
+    if X_test is None:
+        logging.warning("[WARNING] 'X_test' cannot be None")
+        return None, None 
+    
+    if y_test is None:
+        logging.warning("[WARNING] 'y_test' cannot be None")
+        return None, None
+    
+    try:
+        if hasattr(model, "evaluate"):
+            loss, accuracy = model.evaluate(X_test, y_test)
+            return loss, accuracy 
+        else:
+            logging.warning("[WARNING] 'model' argument does not have a 'evaluate' attribute")
+            return None, None
+    except Exception as err:
+        logging.error(f"[ERR] Model evaluation failed: {err}")
+        return None, None 
+
+
+def visualize_model_metrics(history,
+                            plot: bool = False):
+    if history is None:
+        logging.warning("[WARNING] 'history' argument cannot be None")
+        return 
+    
+    if not isinstance(plot, bool):
+        logging.warning("[WARNING] 'plot' argumet must be a boolean")
+        return 
+    
+    try:
+        if plot:
+            sns.set_theme(style="whitegrid") # darkgrid
+            # plot Loss values
+            plt.figure(figsize = (12, 8))
+            plt.subplot(1, 2, 1)
+            plt.plot(history.history['loss'], label  ="Traning Loss", color = "red", lw = 2, marker = "o")
+            plt.plot(history.history['val_loss'], label = "Validation Loss", color = "maroon", lw = 2, marker = "o")
+            plt.title("Training and Validation Loss")
+            plt.xlabel("Epochs")
+            plt.ylabel("Loss")
+            plt.legend()
+            plt.grid(True)
+            
+            # plot Accuracy values
+            
+            plt.subplot(1, 2, 2)
+            plt.plot(history.history['accuracy'], label = "Training Accuracy", lw = 2, color = "green", marker ="o")
+            plt.plot(history.history['val_accuracy'], label = "Validation Accuracy", color = "darkforestgreen", marker = "o", lw = 2)
+            plt.title("Training and Validation Accuracy")
+            plt.xlabel("Epochs")
+            plt.ylabel("Accuracy")
+            plt.legend()
+            plt.grid(True)
+            plt.show()
+            plt.close()  
+        else:
+            logging.warning("[WARNING] If you want to visualize model metrics, you should change 'plot' argument to True")
+            return 
+    except Exception as err:
+        logging.error(f"[ERR] Visualization failed: {err}") 
