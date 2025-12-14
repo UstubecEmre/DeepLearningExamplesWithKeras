@@ -466,5 +466,84 @@ def show_classification_report(y_test:np.ndarray,
         return None 
 
 
+def rnn_full_pipeline():
+    
+     # 1. Load IMDB dataset
+    X_train, y_train, X_test, y_test =  load_imdb_dataset()
 
+    if X_train is None:
+        logging.error("[ERR] Dataset could not be loaded.")
+        return
+
+
+    # 2. apply padding operation
+    X_train_padded, X_test_padded = preprocessed_features(X_train= X_train, X_test= X_test, maxlen= 100)
+    if X_test_padded is None:
+        logging.error("[ERR] Padding operation failed")
+        return 
+    
+    # 3. build rnn model
+    # model = build_rnn_model()
+    
+    
+    # 4. build tuner
+    tuner = build_tuner(
+        build_model= build_rnn_model,
+        directory = MODELS_PATH
+    )
+    if tuner is None:
+        logging.error("[ERR] Tuner object could not be created")
+    
+    # 5. Define early stopping callback
+    early_stopping = setup_early_stopping()
+    
+    if early_stopping is None:
+        logging.warning("[WARNING] Callback object could not be created")
+        callbacks_list = []
+    else:
+        callbacks_list = [early_stopping]
+    
+    
+    # 6. Train RNN model
+    tuner_after_training = train_model(tuner = tuner,
+                X_train_padded= X_train_padded,
+                y_train= y_train,
+                callbacks= callbacks_list, #[early_stopping],
+                epochs= 2,
+                validation_split= 0.2)
+    
+    if tuner_after_training is None:
+        logging.error("[ERR] Model training and tuner searching failed")
+        return
+    
+    
+    # 7. Find best model
+    best_model = find_best_model_and_evaluate(tuner = tuner_after_training,
+                                              num_models = 1)
+    
+    if best_model is None:
+        logging.error("[ERR] The best model was not found")
+        return
+    # 8. Optional => calc_metrics
+    loss_val, acc_score, auc_score = calc_metrics(best_model= best_model,
+                                                  X_test_padded=X_test_padded,
+                                                  y_test = y_test)
+    
+    # 9. make a prediction
+    y_pred_proba, y_pred = predict_model(best_model= best_model, X_test_padded= X_test_padded)
+    
+    if y_pred_proba is None:
+        logging.error("Prediction failed")
+        return
+    
+    # 10. ROC-AUC, Classification report
+    show_classification_report(y_test = y_test,
+                               y_pred = y_pred)
+    
+    visualize_roc_auc(y_test= y_test,
+                      y_pred_proba= y_pred_proba,
+                      plot= True)
+    
+if __name__ == "__main__":
+    rnn_full_pipeline()
 
