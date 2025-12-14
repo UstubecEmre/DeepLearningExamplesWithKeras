@@ -248,8 +248,8 @@ def f1_score(y_true, y_pred):
         tp = K.sum(K.cast(y_true * y_pred, "float"), axis = 0) # true positive
         fp = K.sum(K.cast((1-y_true) * y_pred, "float"), axis = 0)
         fn = K.sum(K.cast((y_true) * (1 - y_pred), "float"), axis = 0)
-        precision = (fp) / (fp + tp + K.epsilon())
-        recall = (fp) / (fp + fn + K.epsilon())
+        precision = (tp) / (tp + fp + K.epsilon())
+        recall = (tp) / (tp + fn + K.epsilon())
         
         f1_score = (2 * precision * recall) / (precision + recall + K.epsilon())
         return f1_score 
@@ -284,3 +284,54 @@ def setup_early_stopping(monitor: str = "val_accuracy",
         logging.error(f"[ERR] EarlyStopping callbacks failed: {err}")
         return None 
     
+def train_lstm_model(model,
+                     X_train, 
+                     y_train,
+                     epochs: int = 5,
+                     batch_size : int = 32,
+                     validation_split : float = 0.1,
+                     callbacks: list | tuple =[]) : # ["accuracy"]):
+    
+    if model is None:
+        logging.warning("[WARNING] 'model' cannot be None")
+        return None
+    
+    if X_train is None:
+        logging.warning("[WARNING] 'X_train' cannot be None")
+        return None 
+    
+    if y_train is None:
+        logging.warning("[WARNING] 'y_train' cannot be None")
+        return None 
+    
+    if not isinstance(epochs, int) or (epochs <=0):
+        logging.warning("[WARNING] 'epochs' argument must be a positive integer")
+        return None 
+    
+    if not isinstance(batch_size, int) or (batch_size <=0):
+        logging.warning("[WARNING] 'batch_size' argument must be a positive integer")
+        return None 
+    
+    if not isinstance(validation_split, float) or (validation_split <= 0.0):
+        logging.warning("[WARNING] 'validation_split' must be a float")
+        return None 
+    
+    if not isinstance(callbacks, (list, tuple)):
+        logging.warning("[WARNING] 'callbacks' argument must be non-None list or tuple")
+        return None
+    
+    try:
+        logging.info("[INFO] Model is training...")
+        if hasattr(model, "fit"):
+            history = model.fit(X_train,
+                                y_train, 
+                                epochs = epochs,
+                                batch_size = batch_size,
+                                validation_split = validation_split,
+                                callbacks = callbacks)
+            return history
+        else:
+            logging.warning("[WARNING] 'model' does not have a 'fit' attribute")
+            return None 
+    except Exception as err:
+        logging.error(f"[ERR] Model training failed : {err}")
