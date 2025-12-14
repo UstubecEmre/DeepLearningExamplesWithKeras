@@ -1,0 +1,142 @@
+"""Long-Short Term Memory (Uzun-Kisa Sureli Bellek)
+
+Veri Seti: 20 Newsgroups
+
+Problem: Metin Siniflandirma 
+
+"""
+#%% import required libraries
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns 
+
+from sklearn.datasets import fetch_20newsgroups
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder
+
+
+from tensorflow.keras.preprocessing.text import Tokenizer
+from tensorflow.keras.preprocessing.sequence import pad_sequences
+
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Embedding, LSTM, Dropout, Dense 
+from tensorflow.keras.callbacks import EarlyStopping
+
+import logging 
+import warnings 
+warnings.filterwarnings('ignore')
+
+
+
+#%% load dataset
+def load_dataset():
+    """
+    News20 veri setini yukler
+    """
+    try:
+        logging.info("[INFO] 20 Newsgroups dataset loaded successfully")
+        newsgroup20 = fetch_20newsgroups(subset= 'all')
+        return newsgroup20
+    except Exception as err:
+        logging.error(f"[ERR] Dataset could not be loaded: {err}")
+        return None 
+
+def split_X_and_y(dataset):
+    if not hasattr(dataset, 'data'):
+        logging.warning("[WARNING] The dataset loaded from slearn should have a 'data' attribute")
+        return None, None
+    if not hasattr(dataset, 'target'):
+        logging.warning("[WARNING] The dataset loaded from slearn should have a 'target' attribute ")
+        return None , None
+    
+    try:
+        logging.info("[INFO] The dataset split into X and y")
+        X = dataset.data  #list
+        y = dataset.target # np.ndarray
+        return X, y
+    except Exception as err:
+        logging.error(f"[ERR] The dataset could not be splitted: {err}")
+        return None, None 
+
+
+def preprocessed_features(X, num_words: int = 10000, maxlen:int = 100):
+    """  
+    Veri setinin ozniteliklerinde (X), veri on isleme gerceklestirir. 
+    (Metinleri tokenizer etmek, sayisala donusturme ve boyutlarini sabitleme)
+    
+    
+    """
+    if X is None:
+        logging.warning("[WARNING] 'X' argument cannot be None")
+        return None
+    if not isinstance(num_words, int) or (num_words <= 0):
+        logging.warning("[WARNING] 'num_words' argument must be a positive integer")
+        return None 
+    
+    if not isinstance(maxlen, int) or (maxlen <= 0):
+        logging.warning("[WARNING] 'maxlen' argument must be a positive integer")
+        return None 
+    
+    try:
+        # logging.info()
+        tokenizer = Tokenizer(num_words = num_words)
+        tokenizer.fit_on_texts(X) 
+        
+        X_sequences = tokenizer.text_to_sequences(X)
+        X_padded = pad_sequences(X_sequences, maxlen = maxlen)
+        return X_padded
+    except Exception as err:
+        logging.error(f"[ERR] Preprocessing failed")
+        return None 
+    
+
+def encode_targets(y):
+    if y is None:
+        logging.warning("[WARNING] 'y' argument cannot be None")
+    
+    try:
+        le = LabelEncoder()
+        y_encoded = le.fit_transform(y)
+        logging.info("[INFO] Label encoding completed successfully")
+        return y_encoded
+    except Exception as err:
+        logging.error(f"[ERR] Label encoding failed")
+        
+
+def train_and_test_split(X_padded, y_encoded, test_size : float = 0.2, random_state:int = 42):
+    if X_padded is None:
+        logging.warning("[WARNING] 'X_padded' argument cannot be None")
+        return None, None, None, None 
+    
+    if y_encoded is None:
+        logging.warning("[WARNING] 'y_encoded' argument cannot be None")
+        return None, None, None, None 
+    
+    if not isinstance(test_size, float) or (test_size <= 0):
+        logging.warning("[WARNING] 'test_size' must be a positive float")
+        return None, None, None, None 
+    
+    if not isinstance(random_state, int) or (random_state < 0):
+        logging.warning("[WARNING] 'random_state' must be a positive integer")
+        return None, None, None, None 
+    
+    try:
+        X_train, X_test, y_train, y_test = train_test_split(X_padded, y_encoded, random_state= random_state, test_size= test_size)
+        return X_train, X_test, y_train, y_test
+    except Exception as err:
+        logging.error(f"[ERR] Train and test split failed: {err}")
+        return None, None, None, None
+    
+#%% apply preprocessing operations 
+
+
+
+
+#%% train and compile model
+
+
+
+
+
+#%% evaluate model and visualize model metrics
