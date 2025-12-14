@@ -14,7 +14,7 @@ import seaborn as sns
 from sklearn.datasets import fetch_20newsgroups
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
-
+from sklearn.metrics import classification_report
 
 from tensorflow.keras.preprocessing.text import Tokenizer
 from tensorflow.keras.preprocessing.sequence import pad_sequences
@@ -223,7 +223,7 @@ def build_lstm_model(input_dim: int = 10000,
         model.compile(
             optimizer = "adam",
             loss = "sparse_categorical_crossentropy",
-            metrics = ["accuracy"]
+            metrics = ["accuracy", f1_score]
         )
         logging.info("[INFO] LSTM model builded successfully")
         return model 
@@ -232,6 +232,44 @@ def build_lstm_model(input_dim: int = 10000,
         return None 
 
 #%% evaluate model and visualize model metrics
+
+def make_predict(model,
+                 X_test):
+    """ 
+    LSTM modeli icin tahmin gerceklestirir.
+    
+    Arguments:
+        model: Tahmin gerceklestirecek model
+        
+        X_test: Tahminde kullanilacak olan girdi verisi
+        
+    Returns:
+        y_pred: 0 - 1 arasinda olacak cikti degeri
+    """
+    if model is None:
+        logging.warning("[WARNING] 'model' argument cannot be None")
+        return None, None
+    
+    if X_test is None:
+        logging.warning("[WARNING] 'X_test' argument cannot be None")
+        return None, None
+    
+    try:
+        if hasattr(model, "predict"):
+            y_pred_proba = model.predict(X_test)
+            
+            y_pred_classes = np.argmax(y_pred_proba, axis = 1)
+            
+            return y_pred_proba, y_pred_classes
+        else:
+            logging.warning("[WARNING] 'model' does not have a 'predict' attribute")
+            return None , None
+         
+    except Exception as err:
+        logging.error(f"[ERR] Prediction failed: {err}")
+        return None, None 
+
+
 
 from tensorflow.keras import backend as K
 def f1_score(y_true, y_pred):
@@ -335,7 +373,7 @@ def train_lstm_model(model,
             return None 
     except Exception as err:
         logging.error(f"[ERR] Model training failed : {err}")
-        
+
 
 def evaluate_model(model,
                    X_test,
@@ -362,6 +400,9 @@ def evaluate_model(model,
     except Exception as err:
         logging.error(f"[ERR] Model evaluation failed: {err}")
         return None, None 
+
+
+
 
 
 def visualize_model_metrics(history,
@@ -405,3 +446,10 @@ def visualize_model_metrics(history,
             return 
     except Exception as err:
         logging.error(f"[ERR] Visualization failed: {err}") 
+        
+
+
+    
+    
+        
+    
