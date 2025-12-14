@@ -29,7 +29,7 @@ MODELS_PATH = PROJECT_ROOT / "models"
 
 
 #%% load dataset
-def load_imdb_dataset(numwords:int = 10000)-> tuple[np.ndarray, np.ndarray, np.ndarray, np.andarray]:
+def load_imdb_dataset(num_words:int = 10000)-> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """IMDB veri setini yukler
     Arguments:
         numwords: int, number of most_frequencies words on dataset  
@@ -44,11 +44,11 @@ def load_imdb_dataset(numwords:int = 10000)-> tuple[np.ndarray, np.ndarray, np.n
         y_test: np.ndarray 
     """
     
-    if not isinstance(numwords, int):
-        logging.warning("[WARNING] 'numwords' argument must be an integer")
+    if not isinstance(num_words, int):
+        logging.warning("[WARNING] 'num_words' argument must be an integer")
         return None,None, None, None 
     try:
-        (X_train, y_train), (X_test, y_test) = imdb.load_data(numwords = numwords)
+        (X_train, y_train), (X_test, y_test) = imdb.load_data(num_words = num_words)
         logging.info("[INFO] IMDB dataset loaded successfully")
         return X_train, y_train, X_test, y_test 
     except Exception as err:
