@@ -153,9 +153,55 @@ def train_and_test_split(X_scaled, y_encoded, test_size : float = 0.3,
 
 
 #%% define RBFLayer class 
+class RBFLayer(Layer):
+    """ 
+    Layer sinifindan miras(inheritance) alir
+    """
+    def __init__(self, units, gamma, **kwargs):
+        
+        """ 
+        constructor method, katmanin genel ozelliklerini baslatmak icin gereklidir
+        """
+        super(RBFLayer, self).__init__(**kwargs) # Layer sinifinin init methodunu cagirir
+        
+        self.units = units # rbf katmaninda gizli noron sayisi
+        self.gamma = K.cast_to_floatx(gamma) # rbf katmaninda yayilim parametresi , rbf duyarliligi
+        
+        
+    
+    def build(self, input_shape):
+        """ 
+            Katmanin agirliklarini tanimlar. Keras tarafindan katman bir input aldiginda
+            otomatik olarak cagrilir
+        """
+        
+        # add_weight: # egitilecek agirliklari tanimlamak icin ; shape: agirliklarin boyutunu, 
+        self.mu = self.add_weight(name = "mu", 
+                                  shape = int(input_shape[1], self.units),
+                                  initializer = "uniform", #agirliklarin baslangic degeri
+                                  trainable = True # agirliklar egitilebilir
+                                  ) 
+        super(RBFLayer, self).build(input_shape) # layer sinifinin build metodu cagrilarak katman insasi calisir
 
+    def call(self, inputs):
+        """ 
+        Katman cagrildiginda calisir, ileri besleme (forward propagation) asamasinda cagrilir.
+        Bu fonksiyon girdiyi alir ve ciktiyi hesaplar
+        """
+        
+        diff = K.expand_dims(inputs) - self.mu # girdiye bir boyut ekler
+        
+        l2 = K.sum(K.pow(diff, 2) , axis = 1) # l2 normu hesaplanir
+        
+        res = K.exp(-1 * self.gamma * l2) # rbf formul = exp(-gamma * l2)
 
-
+        return res         
+    def compute_output_shape(self, input_shape):
+        """ 
+        Katmanin ciktisinin sekli hakkinda bilgi verir. Keras yardimci fonksiyonlarindan
+        bir tanesidir    
+        """
+        return (input_shape[0], self.units) # ciktinin sekli (num_samples, num_units)
 
 
 #%% Train model
