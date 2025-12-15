@@ -90,7 +90,7 @@ def build_discriminator(
         logging.warning("[WARNING] 'kernel_size' must be a positive integer")
         return None 
     
-    if not isinstance(strides) or (strides <=0):
+    if not isinstance(strides, int) or (strides <=0):
         logging.warning("[WARNING] 'strides' must be a positive integer")
         return None 
     
@@ -134,7 +134,7 @@ def build_generator(input_dim:int = 100,
                     padding:str = "same",
                     reshape : tuple = (7, 7, 128)):
     
-    if not isinstance(input_dim) or (input_dim <=0):
+    if not isinstance(input_dim, int) or (input_dim <=0):
         logging.warning("[WARNING] 'input_dim' must be a positive integer")
         return None 
     
@@ -142,11 +142,11 @@ def build_generator(input_dim:int = 100,
         logging.warning("[WARNING] 'alpha' must be a positive float")
         return None
     
-    if not isinstance(kernel_size) or (kernel_size <=0):
+    if not isinstance(kernel_size, int) or (kernel_size <=0):
         logging.warning("[WARNING] 'kernel_size' must be a positive integer")
         return None 
     
-    if not isinstance(strides) or (strides <=0):
+    if not isinstance(strides, int) or (strides <=0):
         logging.warning("[WARNING] 'strides' must be a positive integer")
         return None 
     
@@ -195,6 +195,19 @@ def build_generator(input_dim:int = 100,
     
 #%% Built GAN model
 def build_gan(generator, discriminator):
+    
+    """ 
+    GAN uretilmesi icin gerekli olan iki bileseni (Generator ve Discriminator) girdi olarak alir
+    
+    Arguments:
+        generator: Uretimi gerceklestirecek nesne
+        
+        discriminator: Ayirt edici nesne 
+        
+    Returns:
+        gan: GAN nesnesi doner
+    
+    """
     if generator is None :
         logging.warning("[WARNING] 'generator' argument cannot be None")
         return None 
@@ -239,9 +252,26 @@ def train_gan(X_train,
     GAN Modelini egitir
     
     Arguments:
+        X_train: Egitim gerceklestirilecek girdi verisi
+        
+        gan: gan modeli
+        
+        generator: GAN mimarisi icinde gerekli olan generator objesi
+        
+        discriminatr: GAN mimarisi icinde gerekli olan  discriminator objesi
+        
+        z_dim: int, Gurultu vektoru boyutu
+        
+        epochs: int, Verinin kac adimda egitilecegi
+        
+        batch_size: int, Dongude verilerin kacarli alinacagi bilgisi
         
     
     Returns:
+    
+         d_losses: Discriminator nesnesinin kayip degerleri listesi
+         
+         g_losses: Generator nesnesinin kayip degerleri listesi
         
     """
     if X_train is None:
@@ -393,4 +423,53 @@ def plot_generated_images(generator, epoch: int ,z_dim:int = 100, examples : int
         logging.error(f"[ERR] Visualization failed: {err}")
         return 
 
-     
+
+def run_gans_pipeline():
+    # 1. load dataset
+    X_train = load_mnist()
+    
+    if X_train is None:
+        logging.warning("[WARNING] 'X_train' cannot be None")
+        return None 
+    
+    # 2.preprocessing
+    
+    X_train_preprocessed = preprocess_data(X_train=X_train)
+    
+    if X_train_preprocessed is None:
+        logging.warning("[WARNING] 'X_train_preprocessed' cannot be None")
+        return None 
+    
+    # 3. build generator and discriminator
+    discriminator = build_discriminator()
+    generator = build_generator()
+    
+    if discriminator is None or generator is None:
+        logging.warning("[WARNING] 'discriminator' or 'generator' cannot be None")
+        return None 
+    
+    # 4. build gan
+    gan = build_gan(generator= generator,
+                    discriminator= discriminator)
+    
+    if gan is None:
+        logging.warning("[WARNING] 'gan' cannot be None")
+        return None 
+    
+    
+    # 5. train GAN
+    decriminator_losses, generator_losses = train_gan(X_train= X_train_preprocessed,
+                                                      gan = gan,
+                                                      generator = generator,
+                                                      discriminator = discriminator)
+    
+    
+    # 6. visualize metrics
+    plot_generated_images(generator= generator,
+                          epoch = 10000,
+                          )
+    logging.info("[INFO] GANs pipeline completed successfully")
+
+
+if __name__ == "__main__":
+    run_gans_pipeline()
