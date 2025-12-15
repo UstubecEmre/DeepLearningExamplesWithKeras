@@ -228,6 +228,109 @@ def build_gan(generator, discriminator):
     
 
 
+def train_gan(X_train,
+              gan,
+              generator,
+              discriminator,
+              z_dim:int = 100,
+              epochs:int = 10000,
+              batch_size : int = 64):
+    """ 
+    GAN Modelini egitir
+    
+    Arguments:
+        
+    
+    Returns:
+        
+    """
+    if X_train is None:
+        logging.warning("[WARNING] 'X_train' cannot be None")
+        return None, None 
+    
+    
+    if gan is None:
+        logging.warning("[WARNING] 'gan' cannot be None")
+        return None, None 
+    
+    if generator is None:
+        logging.warning("[WARNING] 'generator' cannot be None")
+        return None, None 
+    
+    if discriminator is None:
+        logging.warning("[WARNING] 'discriminator' cannot be None")
+        return None, None 
+    
+    if not isinstance(epochs, int) or (epochs <= 0):
+        logging.warning("[WARNING] 'epochs' must be a positive integer")
+        return None , None 
+    
+    
+    if not isinstance(z_dim,  int) or (z_dim <= 0):
+        logging.warning("[WARNING] 'z_dim' must be a positive integer")
+        return None , None 
+    
+    
+    if not isinstance(batch_size, int) or (batch_size <= 0):
+        logging.warning("[WARNING] 'batch_size' must be a positive integer")
+        return None , None 
+    
+    if not hasattr(generator, "predict"):
+        logging.warning("[WARNING] 'generator' object must be have a 'predict' attribute")
+        return None, None
+    
+    if not hasattr(discriminator, 'train_on_batch'):
+        logging.warning("[WARNING] 'discriminator' object must be have a 'train_on_batch' attribute")
+        return None, None
+        
+    if not hasattr(gan, 'train_on_batch'):
+        logging.warning("[WARNING] 'gan' object must be have a 'train_on_batch' attribute")
+        return None, None
+    
+    half_batch_size = batch_size // 2 
+    
+    # define list for discriminator and generator loss values
+    d_losses = []
+    g_losses = []
+    
+    
+    try:
+    
+        for epoch in tqdm(range(epochs), desc = "Traning Process"):
+            # Gercek verileri kullanarak discriminator egitimi gerceklestir
+            idx = np.random.randint(0, X_train.shape[0], half_batch_size) # rastgele 32 adet index sec
+            real_images = X_train[idx] # gercek goruntuler
+            real_labels = np.ones((half_batch_size, 1)) # gercek etiketler
+            
+            
+            # Fake verilerle (generator uretecek) ile descriminator egitimi
+            noise = np.random.normal(0, 1, (half_batch_size, z_dim)) # gurultu vektorlerini kullanarak resim uret
+            fake_images = generator.predict(noise, verbose = 0) # uretilen goruntuler
+            fake_labels = np.zeros((half_batch_size, 1)) # sahte etiketler = 0
+            
+            # Discriminator guncellestir
+            disc_loss_real = discriminator.train_on_batch(real_images, real_labels) # gercek verilerle kayip hesaplama
+            disc_loss_fake = discriminator.train_on_batch(fake_images, fake_labels) # sahte verilerle kayip hesaplama
+            
+            discriminator_loss = np.add(disc_loss_fake , disc_loss_real) * 0.5 #ortalama kayip
+            # GAN modelini egit
+            # icinde bulunan Generator'i egit  
+            noise = np.random.normal(0, 1, (batch_size, z_dim))
+            valid_y = np.ones((batch_size, 1)) # dogru etiketler
+            generator_loss = gan.train_on_batch(noise, valid_y) 
+
+            d_losses.append(discriminator_loss[0])
+            g_losses.append(generator_loss)
+            
+            if epoch % 100 == 0:
+                logging.info(f"\n{epoch} / {epochs} Discriminator Loss: {discriminator_loss[0]}, Generator Loss: {generator_loss}")
+        
+        logging.info("[INFO] GAN training finished")
+        return d_losses, g_losses
+    except Exception as err:
+        logging.error(f"[ERR] GAN could not be trained: {err}")
+        return None, None    
+
 
 
      
