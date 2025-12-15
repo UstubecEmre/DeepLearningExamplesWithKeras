@@ -332,5 +332,65 @@ def train_gan(X_train,
         return None, None    
 
 
+#%% Visualize generated images
+def plot_generated_images(generator, epoch: int ,z_dim:int = 100, examples : int = 10, dim: tuple = (1, 10)):
+    """ 
+    Generator tarafindan uretilen gorselleri gorsellestirir
+    
+    Arguments:
+        generator: generator objesi
+        
+        epoch: int, dongu sayisi
+        
+        z_dim:int , gurultu vektoru boyutu
+        
+        examples: int, kac gorsel olusturulacagi
+        
+        dim: tuple , 
+        
+    Returns
+        Herhangi bir deger dondurmemektedir
+    """
+    if generator is None:
+        logging.warning("[WARNING] 'generator' cannot be None")
+        return
+    
+    if not isinstance(epoch, int) or (epoch <= 0):
+        logging.warning("[WARNING] 'epoch' must be a positive integer")
+        return 
+    
+    if not isinstance(z_dim, int) or (z_dim <= 0):
+        logging.warning("[WARNING] 'z_dim' must be a positive integer")
+        return 
+    
+    if not isinstance(examples, int) or (examples <= 0):
+        logging.warning("[WARNING] 'examples' must be a positive integer")
+        return 
+    
+    if not isinstance(dim, tuple):
+        logging.warning("[WARNING] 'dim' must be a tuple")
+        return 
+    
+    if not hasattr(generator, "predict"):
+        logging.warning("[WARNING] 'generator' object must be have a 'predict' attribute")
+        return 
+    
+    try:
+        noise = np.random.normal(0, 1, (examples, z_dim))
+        gen_images = generator.predict(noise, verbose = 0)
+        gen_images = 0.5 * gen_images + 0.5 
+        
+        plt.figure(figsize = (10, dim[0] * 1.5))
+        for idx in range(gen_images.shape[0]):
+            plt.subplot(dim[0], dim[1], idx + 1)
+            plt.imshow(gen_images[idx, :, :, 0], cmap ="gray")
+            plt.axis("off")
+        plt.suptitle(f"Generated Images at Epoch {epoch}")
+        plt.tight_layout()
+        plt.show()
+        plt.close()
+    except Exception as err:
+        logging.error(f"[ERR] Visualization failed: {err}")
+        return 
 
      
