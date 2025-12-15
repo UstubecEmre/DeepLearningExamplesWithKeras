@@ -1,0 +1,166 @@
+"""Iris veri seti uzerinde Radial Basis Function katmani olusturmaktadir"""
+#%% import libraries
+import matplotlib.pyplot as plt 
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelBinarizer, StandardScaler
+
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Flatten, Layer, Dense
+from tensorflow.keras import backend as K
+
+import warnings 
+warnings.filterwarnings("ignore")
+import logging 
+
+
+
+#%% load iris dataset
+def load_dataset():
+    """ Iris veri setini yukler
+    
+    Returns:
+        iris dataset
+    """
+    try:
+        iris = load_iris()
+        logging.info("[INFO] Iris dataset loaded successfully")
+        return iris
+    except Exception as err:
+        logging.error(f"[ERR] Iris dataset could not be loaded: {err}")
+        return None 
+    
+
+def split_X_and_y(dataset): 
+    """Veri setini X ve y olarak ayirir
+    
+    Arguments:
+        dataset: Veri seti
+    
+    Returns:
+        X: Veri setinde yer alan oznitelikler
+        y: Veri setindeki hedef degisken
+    """ 
+    if dataset is None:
+        logging.warning("[WARNING] 'dataset' cannot be None")
+        return None, None 
+    
+    if not hasattr(dataset,"data"):
+        logging.warning("[WARNING] 'dataset' must be have a 'data' argument")
+        return None, None
+    
+    if not hasattr(dataset,"target"):
+        logging.warning("[WARNING] 'dataset' must be have a 'target' argument")
+        return None, None
+    
+    try:
+        X = dataset.data
+        y = dataset.target
+        logging.info("[INFO] Dataset splitted into X and y") 
+        return X , y
+    except Exception as err:
+        logging.error(f"[ERR] Dataset could not splitted: {err}")
+        return None , None 
+
+#%% preprocess dataset
+def preprocess_dataset(X, y):
+    """
+    LabelBinarizer kullanilarak one-hot encoding formatina uygun donusum gerceklesir 
+    StandardScaler kullanilarak hedef degisken ortalamasi 0, standart sapmasi 1 olacak sekilde standardize edilir
+    
+    Arguments:
+        X: Standardize edilecek oznitelikler dizisi 
+        y: Encode edilecek hedef degisken dizisi
+    Returns:
+        X_scaled: Standardize edilmis, sayisal oznitelikler dizisi 
+        
+        y_encoded: Encode edilmis hedef degisken dizisini 
+    """
+    if X is None:
+        logging.warning("[WARNING] 'X' argument cannot be None")
+        return None, None 
+    
+    if y is None:
+        logging.warning("[WARNING] 'y' argument cannot be None")
+        return None, None 
+    
+    try:
+        scaler = StandardScaler()
+        X_scaled = scaler.fit_transform(X)
+        
+        label_binarizer = LabelBinarizer()
+        y_encoded = label_binarizer.fit_transform(y)
+        logging.info("[INFO] Preprocessed completed successfully")
+        return X_scaled, y_encoded
+    except Exception as err:
+        logging.error(f"[ERR] Preprocessed failed: {err}")
+        return None, None
+    
+def train_and_test_split(X_scaled, y_encoded, test_size : float = 0.3,
+                         random_state:int = 42):
+    """Egitim ve test seti olarak ayrim gerceklestirir
+    
+    Arguments:
+        X_scaled: Standardize edilmis oznitelik listesi
+        
+        y_encoded: Encode edilmis hedef degisken
+        
+        test_size: float, Test setinin orani
+
+        random_state : int, Kok degeri
+    
+    Returns:
+        X_train: Egitim icin ayrilan oznitelikler
+        
+        X_test: Test icin ayrilan oznitelikler
+        
+        y_train: Egitim ici ayrilan hedef degisken
+        
+        y_test: Test icin ayrilan hedef degisken
+    """
+    
+    if X_scaled is None:
+        logging.warning("[WARNING] 'X_scaled' argument cannot be None")
+        return None, None, None, None 
+    
+     
+    if y_encoded is None:
+        logging.warning("[WARNING] 'y_encoded' argument cannot be None")
+        return None, None, None, None 
+
+    if not isinstance(test_size, float) or (test_size <=0):
+        logging.warning("[WARNING] 'test_size' argument must be a positive float")
+        return None, None, None, None
+    
+    if not isinstance(random_state, int) or (random_state < 0):
+        logging.warning("[WARNING] 'random_state' argument must be a positive integer")
+        return None, None, None, None 
+    
+    try:
+        X_train, X_test, y_train, y_test = train_test_split(
+            X_scaled,
+            y_encoded,
+            test_size= test_size,
+            random_state = random_state
+            
+        )
+        logging.info("[INFO] Train and test split completed successfully")
+        return X_train, X_test, y_train, y_test
+    except Exception as err:
+        logging.error(f"[ERR] Train and split failed: {err}")
+        return None, None, None, None
+
+
+
+#%% define RBFLayer class 
+
+
+
+
+
+#%% Train model
+
+
+
+
+#%% Evaluate model
