@@ -395,6 +395,37 @@ def extract_decoder(autoencoder:Model
         return None
     
 
+def generate_encoded_and_decoded_images(encoder: Model,
+                                        decoder: Model,
+                                        X_test_processed: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    
+    if encoder is None or not isinstance(encoder, Model):
+        logging.warning("[WARNING] 'encoder' must be a non-None Model")
+        return None, None 
+    
+    if decoder is None or not isinstance(decoder, Model):
+        logging.warning("[WARNING] 'decoder' must be a non-None Model")
+        return None, None 
+     
+    if X_test_processed is None or not isinstance(X_test_processed, np.ndarray):
+        logging.warning("[WARNING] 'X_test_processed' must be non-None NumPy array")
+        return None, None 
+    
+    if not hasattr(decoder, 'predict') or not hasattr(encoder, 'predict'):
+        logging.warning("[WARNING] 'decoder' and 'encoder' objects must be have a 'predict' attribute")
+        return None, None 
+    
+    try:
+        encoded_images = encoder.predict(X_test_processed)
+        decoded_images = decoder.predict(encoded_images)
+        
+        logging.info("[INFO] 'encoded_images' and 'decoded_images' generated successfully")
+        return encoded_images, decoded_images
+    except Exception as err:
+        logging.error(f"[ERR]'encoded_images' and 'decoded_images' generated failed: {err} ")
+        return None, None 
+     
+    
 
 
     
