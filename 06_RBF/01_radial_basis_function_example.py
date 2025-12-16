@@ -348,4 +348,58 @@ def visualize_loss_and_accuracy(history):
         logging.error(f"[ERR] Visualization failed: {err}")
         return 
 
-
+def run_rbf_pipeline():
+    # 1. Load dataset
+    iris = load_dataset()
+    
+    if iris is None:
+        logging.warning("[WARNING] Iris dataset could not be loaded. Pipeline Failed")
+        return None 
+    
+    # 2.Split into X and y
+    X, y = split_X_and_y(dataset= iris)
+    
+    if X is None:
+        logging.warning("[WARNING] X cannot be None. Pipeline failed")
+        return None 
+    
+    # 3. Preprocess data
+    
+    X_scaled, y_encoded = preprocess_dataset(X = X, y = y)
+    
+    if X_scaled is None:
+        logging.warning("[WARNING] X_scaled cannot be None. Pipeline failed")
+        return None 
+    
+    # 4. Split into X_train, X_test, y_train, y_test
+    
+    X_train, X_test, y_train, y_test = train_and_test_split(X_scaled = X_scaled,
+                                                            y_encoded= y_encoded)
+    # 5. Build model
+    if X_train is None:
+        logging.warning("[WARNING] X_train cannot be None. Pipeline failed")
+        return None 
+    
+    model = build_model()
+    
+    if model is None:
+        logging.warning("[WARNING] model cannot be None. Pipeline failed")
+        return None 
+    
+    # 6. train model
+    history = train_model(model = model,
+                          X_train = X_train,
+                          y_train= y_train)
+    
+    # 7. Evaluate model
+    loss, accuracy = evaluate_model(model = model,
+                                    X_test= X_test,
+                                    y_test= y_test)
+    
+    print(f"Training Loss: {loss:.3f}, Training Accuracy: {accuracy:.3f} ")
+    
+    # 8. Visualize
+    visualize_loss_and_accuracy(history = history)
+    
+if __name__ == '__main__':
+    run_rbf_pipeline()
