@@ -10,7 +10,7 @@ from tensorflow.keras.datasets import fashion_mnist
 from tensorflow.keras.models import Model 
 from tensorflow.keras.layers import Input, Dense
 from tensorflow.keras.optimizers import Adam 
-
+from tensorflow.keras.callbacks import History
 
 import tensorflow as tf
 from skimage.metrics import structural_similarity as ssim 
@@ -106,7 +106,7 @@ def preprocess_feautures(X_train:np.ndarray,
 
 
 
-def build_encoder_and_decoder(X_train_processed: np.ndarray,
+def build_encoder_and_decoder(# X_train_processed: np.ndarray,
                   input_dim: int|tuple,
                   encoding_dim: int = 64  
                   ) -> tuple[tf.Tensor, tf.Tensor] | tuple[None, None]:
@@ -239,3 +239,167 @@ def built_autoencoder(input_image: tf.Tensor,
     except Exception as err:
         logging.err(f"[ERR] Autoencoder object could not be built or compiled")
         return None
+    
+def train_autoencoder_model(autoencoder: Model,
+                            X_train_processed: np.ndarray,
+                            X_test_processed: np.ndarray,
+                            validation_data: tuple,
+                            batch_size: int = 64,
+                            epochs:int = 50,
+                            )-> History | None:
+    """ 
+    Autoencoder modelinin egitimini gerceklestirir
+    
+    Arguments:
+        autoencoder :(Model)
+            Egitimi gerceklestirilecek autoencoder modeli
+        
+        X_train_processed: (np.ndarray):
+            Egitimde kullanilacak olan oznitelik dizisi
+        
+        X_test_processed: (np.ndarray)
+            Dogrulama icin kullanilacak olan oznitelik dizisi
+        
+        validation_data : (tuple)
+            Dogrulama seti
+        
+        batch_size : (int)
+            Egitimdeki verilerin kacarli alinacagi
+        
+        epochs: (int)
+            Veri setinin kac defa egitilecegi
+            
+        Returns:
+            history: History
+                Egitim geçmişini (loss, val_loss) iceren History objesi
+    """
+    
+    if autoencoder is None or not isinstance(autoencoder , Model):
+        logging.warning("[WARNING] 'autoencoder' must be non-None Autoencoder model")
+        return None 
+    
+    if X_train_processed is None or not isinstance(X_train_processed, np.ndarray):
+        logging.warning("[WARNING] 'X_train_processed' must be non-None NumPy array")
+        return None
+    
+    if X_test_processed is None or not isinstance(X_test_processed, np.ndarray):
+        logging.warning("[WARNING] 'X_test_processed'  must be non-None NumPy array")
+        return None
+    
+    if validation_data is None or not isinstance(validation_data, tuple):
+        logging.warnig("[WARNING] 'validation_data' must be non-None tuple")
+        return None 
+    
+    if not isinstance(batch_size, int) or (batch_size <= 0):
+        logging.warning("[WARNING] 'batch_size' must be a positive integer")
+        return None 
+    
+    if not isinstance(epochs, int) or (epochs <= 0):
+        logging.warning("[WARNING] 'epochs' must be a positive integer")
+        return None 
+    
+    if not hasattr(autoencoder, 'fit'):
+        logging.warning("[WARNING] 'autoencoder' argument must be have a 'fit' attribute")
+        return None 
+    
+    try:
+        history = autoencoder.fit(
+            X_train_processed,
+            X_train_processed,
+            epochs = epochs,
+            validation_data = validation_data ,# (X_test_processed, X_test_processed),
+            verbose = 1
+        ) 
+        logging.info("[INFO] Autoencoder trained successfully")
+    except Exception as err:
+        logging.error(f"[ERR] Autoencoder could not be trained: {err}")
+        return None   
+
+
+
+def extract_encoder(input_image: tf.Tensor,
+                    encoded: tf.Tensor) -> Model | None :
+    
+    """ 
+    Autoencoder icin encoder objesini uretir
+    
+    Arguments:
+        input_image: (tf.Tensor)
+            Girdi verisidir
+        
+        encoded: (tf.Tensor)
+            Encoder mimarisinin gizli gosterim Tensorudur (latent)
+    
+    Returns:
+        encoder : (Model)
+            Encoder nesnesi doner
+    """
+    
+    if input_image is None or not isinstance(input_image, tf.Tensor):
+        logging.warning("[WARNING] 'input_image' must be non-None Keras Tensor")
+        return None 
+    
+    if encoded is None or not isinstance(encoded, tf.Tensor):
+        logging.warning("[WARNING] 'encoded' must be non-None Keras Tensor")
+        return None 
+    
+    
+    try:
+        encoder = Model(input_image, encoded)
+        logging.info("[INFO] Encoder object extracted successfully")
+        return encoder
+    except Exception as err:
+        logging.error(f"[ERR] Encoder extraction was failed")
+        return None 
+    
+
+
+def extract_decoder(autoencoder:Model
+                    ,encoding_dim: int = 64):
+    """ 
+    Autoencoder mimarisinde yer alan Decoder nesnesini cikartir
+    
+    Arguments:
+        autoencoder: Model
+            Autoencoder mimarisine sahip model
+        
+        encoding_dim: (int)
+            Latent vektor boyutu
+        
+    Returns:
+        decoder: (Model)
+            Decoder mimarisine sahip model
+    """ 
+    if autoencoder is None or not isinstance(autoencoder, Model):
+        logging.warning("[WARNING] 'autoencoder' object must be a non-None Autoencoder model")
+        return None 
+    
+    if not isinstance(encoding_dim, int) or (encoding_dim <= 0):
+        logging.warning("[WARNING] 'encoding_dim' must be a positive integer")
+        return None 
+    
+    if not hasattr(autoencoder, "layers"):
+        logging.warning("[WARNING] 'autoencoder' object must be have 'layers' attribute")
+        return None 
+    
+    try:
+        encoded_input = Input(shape = (encoding_dim, ))
+        decoder_layer1 = autoencoder.layers[-3](encoded_input) # autoencoder'daki -3.katmandaki baglantiya ulasir 
+        decoder_layer2 = autoencoder.layers[-2](decoder_layer1) 
+        decoder_output = autoencoder.layers[-1](decoder_layer2)
+        decoder = Model(encoded_input, decoder_output)
+        logging.info("[INFO] Decoder object extracted successfully")
+        return decoder 
+    except Exception as err:
+        logging.error(f"[ERR] Decoder object could not be extracted: {err}")
+        return None
+    
+
+
+
+    
+        
+
+
+
+        
