@@ -223,8 +223,8 @@ def build_model(input_shape:tuple = (4, ),
         return None 
     
     try:
-        model = Sequential(input_shape = input_shape)
-        model.add(RBFLayer(units = units, gamma= gamma))
+        model = Sequential()
+        model.add(RBFLayer(units = units, gamma= gamma, input_shape = input_shape))
         model.add(Dense(3, activation = 'softmax'))
         
         # compile model
@@ -267,7 +267,7 @@ def train_model(model,
         logging.warning("[WARNING] 'validation_split' must be a float (between 0 and 1)")
         return None 
     
-    if not hasattr(model, 'fit'):
+    if not hasattr(model, 'fit'): #or not callable(model.fit)
         logging.warning("[WARNING] 'model' must be have a 'fit' attribute")
         return None 
     try:
@@ -285,3 +285,67 @@ def train_model(model,
         return None 
 
 #%% Evaluate model"
+
+def evaluate_model(model, X_test, y_test):
+    if model is None:
+        logging.warning("[WARNING] 'model' cannot be None")
+        return None, None 
+    
+    if X_test is None:
+        logging.warning("[WARNING] 'X_test' cannot be None")
+        return None, None 
+    
+    if y_test is None:
+        logging.warning("[WARNING] 'y_test' cannot be None")
+        return None, None 
+    
+    if not hasattr(model, 'evaluate'):
+        logging.warning("[WARNING] 'model' must be have a 'fit' attribute")
+        return None, None 
+    
+    try:
+        loss, accuracy = model.evaluate(X_test, y_test)
+        logging.info(f"[INFO] Test Loss: {loss:.3f}, Test Accuracy: {accuracy:.3f}")
+        return loss, accuracy
+    
+    except Exception as err:
+        logging.error(f"[ERR] Model evaluation failed: {err}")
+        return None, None 
+
+def visualize_loss_and_accuracy(history):
+    if history is None:
+        logging.warning("[WARNING] 'history' cannot be None")
+        return 
+    
+    if not hasattr(history, 'history'):
+        logging.warning("[WARNING] 'history' must be have a 'history' attribute")
+        return 
+    
+    try:
+        plt.figure()
+        plt.subplot(1, 2, 1)
+        plt.plot(history.history['loss'], label = 'Training Loss', marker = 'o', color = "red")
+        plt.plot(history.history['val_loss'], label = 'Validation Loss', marker = 's', color  = 'blue')
+        plt.title("Training and Validation Loss", fontsize = 16)
+        plt.xlabel("Epochs", fontsize = 14)
+        plt.ylabel("Loss", fontsize = 14)
+        plt.grid(True)
+        plt.legend()
+        
+        plt.figure()
+        plt.subplot(1, 2, 2)
+        plt.plot(history.history['accuracy'], label = 'Training Accuracy', marker = 'o', color = "green")
+        plt.plot(history.history['val_accuracy'], label = 'Validation Accuracy', marker = 's', color  = 'mediumpurple')
+        plt.title("Training and Validation Accuracy", fontsize = 16)
+        plt.xlabel("Epochs", fontsize = 14)
+        plt.ylabel("Accuracy", fontsize = 14)
+        plt.grid(True)
+        plt.legend()
+        plt.tight_layout()
+        plt.show()
+        plt.close()
+    except Exception as err:
+        logging.error(f"[ERR] Visualization failed: {err}")
+        return 
+
+
