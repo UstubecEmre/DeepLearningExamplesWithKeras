@@ -8,7 +8,7 @@ from sklearn.preprocessing import LabelBinarizer, StandardScaler
 from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import Flatten, Layer, Dense
 from tensorflow.keras import backend as K
-
+from tensorflow.keras.callbacks import EarlyStopping
 import warnings 
 warnings.filterwarnings("ignore")
 import logging 
@@ -240,6 +240,7 @@ def build_model(input_shape:tuple = (4, ),
 def train_model(model, 
                 X_train, 
                 y_train,
+                callbacks:list = [],
                 epochs: int = 250,
                 batch_size:int = 4,
                 validation_split: float = 0.3):
@@ -250,6 +251,10 @@ def train_model(model,
     if X_train is None:
         logging.warning("[WARNING] 'X_train' cannot be None")
         return None
+    
+    if not isinstance(callbacks, list):
+        logging.warning("[WARNING] 'callbacks' must be a list")
+        return None 
     
     if y_train is None:
         logging.warning("[WARNING] 'y_train' cannot be None")
@@ -276,7 +281,8 @@ def train_model(model,
                             epochs = epochs, 
                             batch_size = batch_size, 
                             validation_split = validation_split,
-                            verbose = 1)
+                            verbose = 1,
+                            callbacks = callbacks)
         logging.info("[INFO] Model trained succesfully")
         return history
     
@@ -332,7 +338,7 @@ def visualize_loss_and_accuracy(history):
         plt.grid(True)
         plt.legend()
         
-        plt.figure()
+
         plt.subplot(1, 2, 2)
         plt.plot(history.history['accuracy'], label = 'Training Accuracy', marker = 'o', color = "green")
         plt.plot(history.history['val_accuracy'], label = 'Validation Accuracy', marker = 's', color  = 'mediumpurple')
@@ -347,6 +353,39 @@ def visualize_loss_and_accuracy(history):
     except Exception as err:
         logging.error(f"[ERR] Visualization failed: {err}")
         return 
+
+
+def setup_early_stopping(monitor: str = 'val_loss',
+                         patience:int =3,
+                         restore_best_weights: bool = True):
+    """Overfitting riskinin onune gecmek icin erken durdurma callback'ini olusturur """
+
+    if not isinstance(monitor, str):
+        logging.warning("[WARNING] 'monitor' must be a string (like 'val_accuracy, 'val_loss')")
+        return None 
+    
+    if not isinstance(patience, int) or (patience <=0):
+        logging.warning("[WARNING] 'patience' must be a positive integer")
+        return None 
+    
+    if not isinstance(restore_best_weights, bool):
+        logging.warning("[WARNING] 'restore_best_weights' must be a boolean")
+        return None 
+    
+    try:
+        early_stopping = EarlyStopping(
+            monitor = monitor,
+            patience = monitor,
+            restore_best_weights = restore_best_weights
+
+        )
+        logging.info("EarlyStopping callback successfully initialized.")
+        return early_stopping
+    except Exception as err:    
+        logging.error(f"[ERR] An unexpected error occured: {err}")
+        return None
+    
+
 
 def run_rbf_pipeline():
     # 1. Load dataset
@@ -386,10 +425,13 @@ def run_rbf_pipeline():
         logging.warning("[WARNING] model cannot be None. Pipeline failed")
         return None 
     
+    early_stopping = setup_early_stopping()
+    callbacks_list = [early_stopping]
     # 6. train model
     history = train_model(model = model,
                           X_train = X_train,
-                          y_train= y_train)
+                          y_train= y_train,
+                          callbacks= callbacks_list)
     
     # 7. Evaluate model
     loss, accuracy = evaluate_model(model = model,
