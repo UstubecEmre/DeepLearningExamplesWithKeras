@@ -177,7 +177,7 @@ class RBFLayer(Layer):
         
         # add_weight: # egitilecek agirliklari tanimlamak icin ; shape: agirliklarin boyutunu, 
         self.mu = self.add_weight(name = "mu", 
-                                  shape = int(input_shape[1], self.units),
+                                  shape = (int(input_shape[1]), self.units),
                                   initializer = "uniform", #agirliklarin baslangic degeri
                                   trainable = True # agirliklar egitilebilir
                                   ) 
@@ -206,7 +206,82 @@ class RBFLayer(Layer):
 
 #%% Train model
 
+def build_model(input_shape:tuple = (4, ),
+                units:int =10,
+                gamma:float|int = 0.5):
+    
+    if not isinstance(input_shape, tuple):
+        logging.warning("[WARNING] 'input_shape' must be non-None tuple ")
+        return None
+    
+    if not isinstance(units , int) or (units <= 0):
+        logging.warning("[WARNING] 'units' must be a positive integer")
+        return None 
+    
+    if not isinstance(gamma, (float, int)) or (gamma < 0 or gamma > 1):
+        logging.warning("[WARNING] 'gamma' must be a positive float or integer (between 0 and 1)")
+        return None 
+    
+    try:
+        model = Sequential(input_shape = input_shape)
+        model.add(RBFLayer(units = units, gamma= gamma))
+        model.add(Dense(3, activation = 'softmax'))
+        
+        # compile model
+        model.compile(optimizer = 'adam',
+                      loss = 'categorical_crossentropy',
+                      metrics = ['accuracy'])
+        logging.info("[INFO] Model training completed successfully")
+        return model
+    except Exception as err:
+        logging.error(f"[ERR] Model could not be built: {err}")
+        return None 
 
+def train_model(model, 
+                X_train, 
+                y_train,
+                epochs: int = 250,
+                batch_size:int = 4,
+                validation_split: float = 0.3):
+    if model is None:
+        logging.warning("[WARNING] 'model' cannot be None")
+        return None
+    
+    if X_train is None:
+        logging.warning("[WARNING] 'X_train' cannot be None")
+        return None
+    
+    if y_train is None:
+        logging.warning("[WARNING] 'y_train' cannot be None")
+        return None
 
+    if not isinstance(epochs, int) or (epochs <= 0):
+        logging.warning("[WARNING] 'epochs' must be a positive integer")
+        return None 
+    
+    if not isinstance(batch_size, int) or (batch_size <= 0):
+        logging.warning("[WARNING] 'batch_size' must be a positive integer")
+        return None 
+    
+    if not isinstance(validation_split, float) or (0 >=validation_split or validation_split>=1):
+        logging.warning("[WARNING] 'validation_split' must be a float (between 0 and 1)")
+        return None 
+    
+    if not hasattr(model, 'fit'):
+        logging.warning("[WARNING] 'model' must be have a 'fit' attribute")
+        return None 
+    try:
+        history = model.fit(X_train, 
+                            y_train, 
+                            epochs = epochs, 
+                            batch_size = batch_size, 
+                            validation_split = validation_split,
+                            verbose = 1)
+        logging.info("[INFO] Model trained succesfully")
+        return history
+    
+    except Exception as err:
+        logging.error(f"[ERR] Model could not be trained: {err}")
+        return None 
 
-#%% Evaluate model
+#%% Evaluate model"
