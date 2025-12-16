@@ -425,7 +425,111 @@ def generate_encoded_and_decoded_images(encoder: Model,
         logging.error(f"[ERR]'encoded_images' and 'decoded_images' generated failed: {err} ")
         return None, None 
      
+
+def show_decoded_images(X_test_processed: np.ndarray,
+                        decoded_images: np.ndarray,
+                        num_images: int = 10):
+     
+    """ 
+    Autoencoder mimarisiyle uretilen gorselleri gorsellestirir
+     
+    Arguments:
+        X_test_processed: (np.ndarray):
+            Gorsellestirilecek orijinal dizi
+        
+        decoded_images: (np.ndarray)
+            Autoencoder ile olusturulan dizi
+        
+        num_images: (int):
+            Gorsellestirilecek veri sayisi
+     
+        Returns:
+            Herhangi bir veri dondurmez
+    """
+    if X_test_processed is None or not isinstance(X_test_processed, np.ndarray):
+        logging.warning("[WARNING] 'X_test_processed' must be non-None NumPy array")
+        return 
     
+    if decoded_images is None or not isinstance(decoded_images, np.ndarray):
+        logging.warning("[WARNING] 'decoded_images' must be non-None NumPy array")
+        return
+    
+    if not isinstance(num_images, int) or (num_images <= 0):
+        logging.warning("[WARNING] 'num_images' must be a positive integer")
+        return None 
+    
+    try:
+        plt.figure(figsize = (20, 4))
+        for idx in range(num_images):
+            # original images
+            ax = plt.subplot(2, num_images, idx + 1)
+            plt.imshow(X_test_processed[idx].reshape(28, 28),cmap = 'gray')
+            ax.get_xaxis().set_visible(False)
+            ax.get_yaxis().set_visible(False)
+            
+            # decode edilmis goruntu
+            ax = plt.subplot(2, num_images, idx + num_images + 1)
+            plt.imshow(decoded_images[idx].reshape(28, 28), cmap = "gray") 
+            ax.get_xaxis().set_visible(False)
+            ax.get_yaxis().set_visible(False)
+            
+        plt.tight_layout()
+        plt.show()
+        plt.close()
+    except Exception as err:
+        logging.error(f"[ERR] Visualization failed: {err}")
+        return 
+    
+def compute_ssim(original_img:np.ndarray,
+                 reconstructed_img: np.ndarray,
+                 num_images: int = 100):
+    """Her iki goruntu arasinda SSIM skoru hesapla (0 – 1) arasinda
+    
+    Arguments:
+        original_img: Veri setindeki orijinal goruntu
+        
+        reconstructed_img: Decoder tarafindan uretilen goruntu
+        
+        num_images: int
+            Kac gorsel icin hesaplamanin gerceklestirilecegi
+    
+    Returns:
+        ssim_score: list
+            structural_similarity ile hesaplanmis skorlar listesi
+        
+        avg_ssim: float
+            Uretilen benzerliklerin ortalama degeri
+    """
+    
+    if original_img is None or not isinstance(original_img, np.ndarray):
+        logging.warning("[WARNING] 'original_img' must be non-None NumPy array")
+        return None, None 
+    
+    if reconstructed_img is None or not isinstance(reconstructed_img, np.ndarray):
+        logging.warning("[WARNING] 'reconstructed_img' must be non-None NumPy array")
+        return None, None
+    
+    if not isinstance(num_images, int) or (num_images <= 0):
+        logging.warning("[WARNING] 'num_images' must be a positive integer")
+        return None, None 
+    
+    N = min(num_images, len(original_img), len(reconstructed_img))
+    ssim_scores = []
+    
+    try:
+        for idx in range(N):
+            original = original_img[idx].reshape(28, 28)
+            reconstructed = reconstructed_img[idx].reshape(28, 28)
+            
+            # compute ssim score
+            score = ssim(original, reconstructed, data_range= 1)
+            ssim_scores.append(score)
+        avg_ssim = np.mean(ssim_scores)
+        logging.info(f"[INFO] SSIM computation successful. Average SSIM: {avg_ssim:.4f}")
+        return ssim_scores, avg_ssim
+    except Exception as err:
+        logging.error(f"[ERR]SSIM computation failed: {err}")
+        return None, None   
 
 
     
