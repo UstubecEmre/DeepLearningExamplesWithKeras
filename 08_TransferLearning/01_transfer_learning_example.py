@@ -609,3 +609,61 @@ def setup_model_checkpoint(
     except Exception as err:
         logging.error(f"[ERR] 'model_checkpoint' instance could not be implemented: {err}")
         return None 
+    
+def build_model(pretrained_model,
+                # resize_and_rescale, onceden scale edildi
+                dropout_rate: float,
+                num_classes: int = 10):
+    """ 
+    Onceden egitilmis modeli kullanarak (transfer ogrenmesiyle) model egitimi gerceklestirir
+    
+    Arguments:
+        pretrained_model:
+            Onceden egitilmis model nesnesi
+        
+        num_classes:
+            Cikti katmani sayisi
+        
+        dropout_rate: float
+            Rastgele sonumlenecek noronlarin orani
+     
+    Returns:
+        full_model:
+            Elde edilen model 
+
+    """
+    if pretrained_model is None:
+        logging.warning("[WARNING] 'pretrained_model' cannot be None")
+        return None
+    
+    if not isinstance(num_classes, int) or (num_classes <=0):
+        logging.warning("[WARNING] 'num_classes' argument must be a positive integer")
+        return None 
+    
+    if not isinstance(dropout_rate, float) or not (0 <dropout_rate < 1.0):
+        logging.warning("[WARNING] 'dropout_rate' argument must be a float (between 0 and 1)")
+        return None 
+    
+    if not hasattr(pretrained_model, 'input'):
+        logging.warning("[WARNING] 'pretrained_model' must be have an 'input' attribute")
+        return None 
+    
+    try:
+        inputs = pretrained_model.input
+        x =  pretrained_model.output 
+        x = Dense(64, activation = 'relu')(x)
+        x = Dropout(dropout_rate)(x)
+        x = Dense(128, activation = 'relu')(x)
+        x = Dropout(dropout_rate)(x)
+        
+        # cikti katmani => Tum katmanlar birbiriyle baglandi
+        outputs= Dense(num_classes, activation = 'softmax')(x)
+        
+        full_model = Model(inputs = inputs, outputs = outputs)
+        logging.info(f"[INFO] Model built successfully with {num_classes} classes.")
+        return full_model
+    
+    except Exception as err:
+        logging.error(f"[ERR] Model could not be built: {err}")
+        return None 
+         
