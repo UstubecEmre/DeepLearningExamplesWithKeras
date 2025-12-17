@@ -127,6 +127,62 @@ print("Shape of Image Df",image_df.shape) # 1000,2
 visualize_some_samples(image_df= image_df)
 """
 
+# train and test split
+def split_train_and_test_df(image_df: pd.DataFrame,
+                            test_size: float = 0.2,
+                            random_state : int = 42)->tuple[pd.DataFrame, pd.DataFrame]:
+    """ 
+    Veri setini train_df ve test_df olarak ikiye ayirir.
+    
+    Arguments:
+        image_df: pd.DataFrame
+            Egitim ve test verisine bolunecek Pandas DataFrame
+        
+        test_size: float
+            Test seti orani
+        
+        random_state: int
+            Rastgelelik 
+        
+    Returns:
+        train_df: pd.DataFrame
+            Egitim DataFrame'i
+        
+        test_df: pd.DataFrame
+            Test DataFrame'i
+    
+    """
+    if image_df is None or not isinstance(image_df,pd.DataFrame) :
+        logging.warning("[WARNING] 'image_df' must be non-None Pandas DataFrame")
+        return None, None 
+    
+    if image_df.empty:
+        logging.warning("[WARNING] 'image_df' is empty. Cannot split an empty DataFrame.")
+        return None, None
+    
+    
+    if not isinstance(test_size, float) or (test_size <= 0) or (test_size>= 1):
+        logging.warning("[WARNING] 'test_size' argument must be a positive float (between 0 and 1)")
+        return None, None
+     
+    if not isinstance(random_state, int) or (random_state < 0):
+        logging.warning("[WARNING] 'random_state' argument must be a positive integer)")
+        return None, None
+    
+    try:
+        train_df, test_df = train_test_split(image_df,
+                                             test_size= test_size,
+                                             random_state = random_state,
+                                             stratify=image_df['label'])
+        
+        logging.info(f"[INFO] Dataset split into 'train_df' and 'test_df'. Shape of 'train_df': {len(train_df)}\n'test_df: {len(test_df)}'")
+        
+        return train_df, test_df
+    except Exception as err:
+        logging.error(f"[ERR] Dataset could not be splitted: {err}")
+        return None, None
+    
+
 
 #%% Data prerprocessing
 
