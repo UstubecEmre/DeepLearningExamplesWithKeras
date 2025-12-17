@@ -448,11 +448,164 @@ def generate_test_images_with_flow(test_generator, # :keras.src.legacy.preproces
 
         
 #%% Data prerprocessing
-resize_and_rescale = tf.keras.Sequential(
-    [
-        preprocessing.Resizing(224, 224),
-        preprocessing.Rescaling(1.0 / 255)
-    ]
-)
+
+def create_resize_and_rescale_object():
+    """ 
+    MobileNet icin gerekli olan formata veri setlerini donusturur
+    
+    Returns:
+        resize_and_rescale:
+            Veri on isleme pipeline'ini dondurur
+    """
+    try:
+        resize_and_rescale = tf.keras.Sequential(
+            [
+                preprocessing.Resizing(224, 224),
+                preprocessing.Rescaling(1.0 / 255)
+            ]
+        )
+        return resize_and_rescale
+    except Exception as err:
+        logging.error(f"[ERR] 'resize_and_rescale' object could not created: {err}")
+        return None 
 
 
+
+def pretrained_model(input_shape: tuple = (224, 224, 3)):
+    
+    """ 
+    MobileNetV2 modeli kullanilarak onceden egitilmis modelin son katmanlari return eder
+    
+    Arguments:
+        input_shape: tuple
+            MobileNetV2 boyutuna sahip olmasi beklenen girdi dizisi
+    
+    Returns:
+        pretrained_model:
+            MobileNetV2 ile egitilmis model
+    """ 
+    if not isinstance(input_shape, tuple):
+        logging.warning("[WARNING] 'input_shape' must be a tuple (like (224,224,3))")
+        return None 
+    
+    
+    
+    try:
+        pretrained_model = MobileNetV2(
+            input_shape = input_shape,
+            include_top = False, # son katmanlari dondur
+            weights = 'imagenet', # imagenet egitim setiyle egitilmis
+            pooling = 'avg'
+            
+        )
+        if not hasattr(pretrained_model, "trainable"):
+            logging.warning("[WARNING] 'pretrained_model' object must be have a 'trainable' attribute")
+            return None 
+        
+        pretrained_model.trainable = False 
+        logging.info("[INFO] 'pretrained' model created successfully")
+        return pretrained_model
+    except Exception as err:
+        logging.error(f"[ERR] 'pretrained' model could not be created: {err}")
+        return None 
+
+def setup_early_stopping(monitor:str = 'val_accuracy',
+                         patience:int = 5,
+                         restore_best_weights: bool = True):
+    
+    """ 
+    Asiri ogrenmeyi engellemek amaciyla gelistirilen erken durdurma callback nesnesi
+    
+    Argments:
+        monitor: str
+            Degerlendirme metrigi
+        
+        patience: str
+            Degerlendirme metriginde dikkate alinacak adim sayisi
+        
+        restore_best_weights: bool
+            Sadece en iyi agirliklarini dondur
+        
+    Returns:
+        early_stopping:
+            EarlyStopping'den turetilen erken durdurma callback nesnesi
+    
+    """
+    
+    if not isinstance(monitor, str):
+        logging.warning("[WARNING] 'monitor' argument must be a string (like 'val_loss')")
+        return None 
+    
+    if not isinstance(patience, int) or (patience <= 0):
+        logging.warning("[WARNING] 'patience' must be a positive integer")
+        return None 
+    
+    if not isinstance(restore_best_weights, bool):
+        logging.warning("[WARNING] 'restore_best_weights' argument must be a boolean")
+        
+    try:
+        early_stopping = EarlyStopping(
+            monitor = monitor,
+            patience = patience,
+            restore_best_weights = restore_best_weights
+        ) 
+        logging.info("[INFO] EarlyStopping callback implemented successfully")
+        return early_stopping
+    except Exception as err:
+        logging.error(f"[ERR] EarlyStopping callback failed: {err}")
+        return None 
+
+def setup_model_checkpoint(
+    checkpoint_path: str | Path,
+    save_weights_only: bool = True,
+    monitor: str = 'val_accuracy',
+    save_best_only : bool = True
+):
+    """ 
+    En iyi modelin kaydedilmesini saglayan callback nesnesi uretir
+    
+    Arguments:
+    
+        checkpoint_path: str | Path
+            Modelin kaydedilecegi dosya yolu
+        
+        monitor: str
+            Degerlendirme metrigi        
+        
+        save_best_only: bool
+            Sadece en iyi degerlerin dondurulecegi
+    
+    Returns:
+        model_checkpoint:
+            ModelCheckpoint sinifindan turetilen model kaydetme callback nesnesi
+    """
+    
+    if checkpoint_path is None or not isinstance(checkpoint_path, (str, Path)):
+        logging.warning("[WARNING] 'checkpoint_path' must be a string or Path")
+    
+    checkpoint_path = Path(checkpoint_path)
+    
+    if not isinstance(monitor, str):
+        logging.warning("[WARNING] 'monitor' argument must be a string (like 'val_loss')")
+        return None 
+    
+    if not isinstance(save_best_only, bool):
+        logging.warning("[WARNING] 'save_best_only' argument must be a boolean")
+        return None 
+    
+    if not isinstance(save_weights_only, bool):
+        logging.warning("[WARNING] 'save_weights_only' argument must be a boolean")
+        return None 
+    
+    try:
+        model_checkpoint = ModelCheckpoint(
+            checkpoint_path,
+            save_weights_only = save_weights_only,
+            monitor = monitor,
+            save_best_only = save_best_only
+        )
+        logging.info("[INFO] 'model_checkpoint' instance implemented successfully")
+        return model_checkpoint
+    except Exception as err:
+        logging.error(f"[ERR] 'model_checkpoint' instance could not be implemented: {err}")
+        return None 
