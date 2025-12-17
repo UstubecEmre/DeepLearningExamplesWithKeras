@@ -183,6 +183,276 @@ def split_train_and_test_df(image_df: pd.DataFrame,
         return None, None
     
 
+# Data augmentation
+def create_generator(validation_split: float = 0.2):
+    """ 
+    ImageDataGenerator sinifindan train_generator ve test_generator instance'lari uretir
+    
+    Arguments:
+        validation_split: float
+            Ayrilacak validasyon setinin orani
+    
+    Returns:
+        train_generator:
+            Egitim icin gerekli ImageDataGenerator nesnesi
+        
+        test_generator: 
+            Test icin gerekli ImageDataGenerator nesnesi
+    """
+    
+    if not isinstance(validation_split, float) or not (0 < validation_split < 1 ):
+        logging.warning("[WARNING] 'validation_split' must be a positive float (between 0 and 1)")
+        return None , None 
+    
+    try:
+        preprocess_fn = tf.keras.applications.mobilenet_v2.preprocess_input
+        train_generator = ImageDataGenerator(
+            preprocessing_function = preprocess_fn,
+            validation_split = validation_split
+        )
+        test_generator = ImageDataGenerator(
+            preprocessing_function = preprocess_fn,
+            
+        )
+        logging.info("[INFO] 'train_generator' and 'test_generator' generated successfully")
+        return train_generator, test_generator
+    except Exception as err:
+        logging.error(f"[ERR] 'train_generator' and 'test_generator' could not be generated: {err}")
+        return None, None 
 
+
+def generate_train_and_val_images_with_flow(train_generator, # :keras.src.legacy.preprocessing.image.ImageDataGenerator
+                              dataframe: pd.DataFrame,
+                              x_col: str = "filepath",
+                              y_col: str = "label",
+                              target_size: tuple = (224, 224),
+                              batch_size: int =64,
+                              seed : int = 42
+                              ) -> tuple:
+    """ 
+    Train generator kullanilarak egitim ve dogrulama gorselleri uretilir
+    
+    Arguments:
+        train_generator:
+            train_generator nesnesi
+        
+        dataframe: pd.DataFrame
+            Kullanilacak olan Pandas DataFrame'i
+    
+        x_col: str 
+            Veri setinde yer alan oznitelik degiskeninin sutun adi
+            
+        y_col: str
+            Veri setinde yer alan hedef degisken sutununun ismi
+        
+        target_size: tuple
+            MobileNetV2 icin gerekli olan hedef degisken boyutu
+        
+        batch_size: int
+            Verilerin kacarli kacarli alianacagi bilgisi
+        
+        seed: int
+            Rastgelelik tohumu sayisi
+        
+    Returns:
+        train_images: DataFrameIterator
+            Egitim seti gorselleri
+        
+        val_images: DataFrameIterator
+            Dogrulama seti gorselleri
+        
+    """
+    if train_generator is None :
+        logging.warning("[WARNING] 'train_generator' cannot be None")
+        return None, None 
+    
+    if dataframe is None or not isinstance(dataframe, pd.DataFrame):
+        logging.warning("[WARNING] 'dataframe' must be non-None Pandas DataFrame")
+        return None, None 
+    
+    if dataframe.empty:
+        logging.warning("[WARNING] 'dataframe' cannot be empty")
+        return None, None
+    
+    if not isinstance(x_col, str):
+        logging.warning("[WARNING]'x_col' must be a string")
+        return None, None
+    
+    if not isinstance(y_col, str):
+        logging.warning("[WARNING]'y_col' must be a string")
+        return None, None
+    
+    if not isinstance(target_size, tuple):
+        logging.warning("[WARNING] 'target_size' must be a tuple")
+        return None, None
+    
+    if not isinstance(batch_size, int) or (batch_size <= 0):
+        logging.warning("[WARNING] 'batch_size' must be a positive integer")
+        return None, None 
+    
+    if not isinstance(seed, int) or (seed < 0):
+        logging.warning("[WARNING] 'batch_size' must be an integer")
+        return None, None 
+    
+    
+    if not hasattr(train_generator, 'flow_from_dataframe'):
+        logging.warning("[WARNING] 'train_generator' object must be have a 'flow_from_dataframe' attribute")
+        return None, None
+     
+     
+    if x_col not in dataframe.columns:
+        logging.warning(f"[WARNING] No such column (x_col) was found in the dataset")
+        return None , None 
+     
+    
+    if y_col not in dataframe.columns:
+        logging.warning("[WARNING] No such column (y_col) was found in the dataset ")
+    
+    try:
+        train_images = train_generator.flow_from_dataframe(
+            dataframe = dataframe,
+            x_col = x_col,
+            y_col = y_col,
+            target_size = target_size,
+            color_mode = 'rgb',
+            class_mode = 'categorical',
+            batch_size = batch_size, 
+            shuffle = True, 
+            seed = seed,
+            subset = "training"
+        )
+        
+        val_images = train_generator.flow_from_dataframe(
+            dataframe = dataframe,
+            x_col = x_col,
+            y_col = y_col,
+            target_size = target_size,
+            color_mode = 'rgb',
+            class_mode = 'categorical',
+            batch_size = batch_size, 
+            shuffle = True, 
+            seed = seed,
+            subset = "validation"
+        )
+        logging.info("[INFO] 'train_images' and 'val_images' generated successfully")
+        return train_images, val_images
+
+    except Exception as err:
+        logging.error(f"[ERR] 'train_images' and 'val_images' coult not be generated: {err}")
+        return None, None 
+    
+
+def generate_test_images_with_flow(test_generator, # :keras.src.legacy.preprocessing.image.ImageDataGenerator
+                              dataframe: pd.DataFrame,
+                              x_col: str = "filepath",
+                              y_col: str = "label",
+                              target_size: tuple = (224, 224),
+                              batch_size: int =64,
+                              seed : int = 42
+                              ):# -> DataFrameIterator:
+    """ 
+    Test generator kullanilarak egitim ve dogrulama gorselleri uretilir
+    
+    Arguments:
+        test_generator:
+            train_generator nesnesi
+        
+        dataframe: pd.DataFrame
+            Kullanilacak olan Pandas DataFrame'i
+    
+        x_col: str 
+            Veri setinde yer alan oznitelik degiskeninin sutun adi
+            
+        y_col: str
+            Veri setinde yer alan hedef degisken sutununun ismi
+        
+        target_size: tuple
+            MobileNetV2 icin gerekli olan hedef degisken boyutu
+        
+        batch_size: int
+            Verilerin kacarli kacarli alianacagi bilgisi
+        
+        seed: int
+            Rastgelelik tohumu sayisi
+        
+    Returns:
+        test_images: DataFrameIterator
+            Test seti gorselleri
+
+        
+    """
+    if test_generator is None :
+        logging.warning("[WARNING] 'test_generator' cannot be None")
+        return None, None 
+    
+    if dataframe is None or not isinstance(dataframe, pd.DataFrame):
+        logging.warning("[WARNING] 'dataframe' must be non-None Pandas DataFrame")
+        return None, None 
+    
+    if dataframe.empty:
+        logging.warning("[WARNING] 'dataframe' cannot be empty")
+        return None, None
+    
+    if not isinstance(x_col, str):
+        logging.warning("[WARNING]'x_col' must be a string")
+        return None, None
+    
+    if not isinstance(y_col, str):
+        logging.warning("[WARNING]'y_col' must be a string")
+        return None, None
+    
+    if not isinstance(target_size, tuple):
+        logging.warning("[WARNING] 'target_size' must be a tuple")
+        return None, None
+    
+    if not isinstance(batch_size, int) or (batch_size <= 0):
+        logging.warning("[WARNING] 'batch_size' must be a positive integer")
+        return None, None 
+    
+    if not isinstance(seed, int) or (seed < 0):
+        logging.warning("[WARNING] 'batch_size' must be an integer")
+        return None, None 
+    
+    
+    if not hasattr(test_generator, 'flow_from_dataframe'):
+        logging.warning("[WARNING] 'train_generator' object must be have a 'flow_from_dataframe' attribute")
+        return None, None
+     
+     
+    if x_col not in dataframe.columns:
+        logging.warning(f"[WARNING] No such column (x_col) was found in the dataset")
+        return None , None 
+     
+    
+    if y_col not in dataframe.columns:
+        logging.warning("[WARNING] No such column (y_col) was found in the dataset ")
+    
+    try:
+        test_images = test_generator.flow_from_dataframe(
+            dataframe = dataframe,
+            x_col = x_col,
+            y_col = y_col,
+            target_size = target_size,
+            color_mode = 'rgb',
+            class_mode = 'categorical',
+            batch_size = batch_size, 
+            shuffle = False, 
+            seed = seed
+        )
+        logging.info("[INFO] 'test_images' generated successfully")
+        return test_images
+    
+    except Exception as err:
+        logging.error(f"[ERR] 'test_images' could not be generated: {err}")
+        return None 
+
+        
 #%% Data prerprocessing
+resize_and_rescale = tf.keras.Sequential(
+    [
+        preprocessing.Resizing(224, 224),
+        preprocessing.Rescaling(1.0 / 255)
+    ]
+)
+
 
