@@ -5,7 +5,7 @@ insa edilecektir"""
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
-
+from tensorflow.keras.callbacks import EarlyStopping
 from tensorflow.keras.datasets import fashion_mnist
 from tensorflow.keras.models import Model 
 from tensorflow.keras.layers import Input, Dense
@@ -109,36 +109,44 @@ def preprocess_feautures(X_train:np.ndarray,
 def build_encoder_and_decoder(# X_train_processed: np.ndarray,
                   input_dim: int|tuple,
                   encoding_dim: int = 64  
-                  ) -> tuple[tf.Tensor, tf.Tensor] | tuple[None, None]:
+                  ) -> tuple[tf.Tensor, tf.Tensor, tf.Tensor] | tuple[None, None, None]:
     """ 
     Autoencoders icin gerekli olan encoder nesnesini uretir.
     
     Arguments:
     
-    input_dim: (int | tuple):
-        Ilk katmanin boyutu
+        input_dim : int | tuple
+            Ilk katmanin boyutu
     
-    encoding_dim: (int)
-        Verilerin indirgenecegi temsil boyutu (latent boyutu)
+        encoding_dim: int
+            Verilerin indirgenecegi temsil boyutu (latent boyutu)
         
     Returns:
-        encoded_output: (tf.Tensor)
-            Autoencoder mimarisi icin gerekli olan encoder (kodlayici) nesnesinin son katmani (Latent tensoru)
     
-        decoded_output: (tf.Tensor)
-            Autoencoder mimarisi icin gerekli olan decoder (kod cozucu) nesnesinin son katmani (Yeniden yapilandirilmis goruntu tensoru)
+        input_image: tf.Tensor | tf.keras.KerasTensor
+            Giris tensoru
+            
+        encoded_output: tf.Tensor | tf.keras.KerasTensor
+            Autoencoder mimarisi icin gerekli olan encoder (kodlayici) nesnesinin son katmani (Latent tensoru)
+        
+        decoded_output: tf.Tensor | tf.keras.KerasTensor
+        
+            Autoencoder mimarisi icin gerekli olan decoder (kod cozucu) nesnesinin son katmani 
+            (Yeniden yapilandirilmis goruntu tensoru)
+            
+            
     """
     #if X_train_processed is None or not isinstance(X_train_processed, np.ndarray):
         #logging.warning("[WARNING] 'X_train_processed' must be non-None NumPy array")
         #return None 
     
-    if not isinstance(input_dim, (int, tuple)):
-        logging.warning("[WARNING] 'input_dim' must be a tuple or integer")
-        return None 
+    if not isinstance(input_dim, int) or (input_dim <=0): #(int, tuple)):
+        logging.warning("[WARNING] 'input_dim' must be a positive integer")
+        return None,None, None
     
     if not isinstance(encoding_dim, int) or (encoding_dim <= 0) or (encoding_dim >= input_dim):
         logging.warning("[WARNING] 'encoding_dim' must be a positive integer and smaller than 'input_dim'")
-        return None 
+        return None , None, None
     
     try:
         #Build Encoder block
@@ -155,10 +163,10 @@ def build_encoder_and_decoder(# X_train_processed: np.ndarray,
 
         
         logging.info("[INFO] Encoder and Decoder object built succesfully")
-        return encoded_output, decoded_output  
+        return input_image, encoded_output, decoded_output  
     except Exception as err:
         logging.warning(f"[ERR] Encoder object could not be built: {err}")
-        return None, None 
+        return None, None, None 
 
 """
 def build_decoder(encoder: Model,
@@ -199,8 +207,39 @@ def build_decoder(encoder: Model,
         return None 
 """ 
 
-def built_autoencoder(input_image: tf.Tensor,
-                      decoded_output: tf.Tensor) -> Model | None:
+def setup_early_stopping(monitor: str = 'val_loss',
+                         patience:int = 5,
+                         restore_best_weights: bool = True):
+    """Overfitting riskinin onune gecmek icin erken durdurma callback'ini olusturur """
+
+    if not isinstance(monitor, str):
+        logging.warning("[WARNING] 'monitor' must be a string (like 'val_accuracy, 'val_loss')")
+        return None 
+    
+    if not isinstance(patience, int) or (patience <=0):
+        logging.warning("[WARNING] 'patience' must be a positive integer")
+        return None 
+    
+    if not isinstance(restore_best_weights, bool):
+        logging.warning("[WARNING] 'restore_best_weights' must be a boolean")
+        return None 
+    
+    try:
+        early_stopping = EarlyStopping(
+            monitor = monitor,
+            patience = patience,
+            restore_best_weights = restore_best_weights
+
+        )
+        logging.info("EarlyStopping callback successfully initialized.")
+        return early_stopping
+    except Exception as err:    
+        logging.error(f"[ERR] An unexpected error occured: {err}")
+        return None
+
+def built_autoencoder(input_image: tf.Tensor, #|  tf.keras.KerasTensor,
+                      decoded_output: tf.Tensor,
+                      ) -> Model | None:#""" tf.keras.KerasTensor""") 
     
     """ 
     Autoencoder nesnesi uretir
@@ -217,12 +256,12 @@ def built_autoencoder(input_image: tf.Tensor,
                 Autoencoder objesi 
     """
     
-    if input_image is None or not isinstance(input_image, tf.Tensor):
-        logging.warning("[WARNING] 'input_image' must be non-None Keras tensor")
+    if input_image is None or not tf.is_tensor(input_image):
+        logging.warning("[WARNING] 'input_image' must be non-None valid Keras/Tf tensor")
         return None 
     
-    if decoded_output is None or not isinstance(decoded_output, tf.Tensor):
-        logging.warning("[WARNING] 'decoded_output' must be non-None Keras tensor")
+    if decoded_output is None or not tf.is_tensor(decoded_output):
+        logging.warning("[WARNING] 'decoded_output' must be non-None valid Keras/Tf tensor")
         return None 
     
     try:
@@ -231,19 +270,21 @@ def built_autoencoder(input_image: tf.Tensor,
         # compile autoencoder
         autoencoder.compile(
             optimizer = Adam(),
-            loss= 'mse' # binary_crossentropy
+            loss= 'mse', # binary_crossentropy,
+            
         )
         
         logging.info("[INFO] Autoencoder object built and compiled successfully")
         return autoencoder
     except Exception as err:
-        logging.err(f"[ERR] Autoencoder object could not be built or compiled")
+        logging.error(f"[ERR] Autoencoder object could not be built or compiled")
         return None
     
 def train_autoencoder_model(autoencoder: Model,
                             X_train_processed: np.ndarray,
                             X_test_processed: np.ndarray,
                             validation_data: tuple,
+                            callbacks_list :list = None,
                             batch_size: int = 64,
                             epochs:int = 50,
                             )-> History | None:
@@ -254,7 +295,7 @@ def train_autoencoder_model(autoencoder: Model,
         autoencoder :(Model)
             Egitimi gerceklestirilecek autoencoder modeli
         
-        X_train_processed: (np.ndarray):
+        X_train_processed: (np.ndarray)
             Egitimde kullanilacak olan oznitelik dizisi
         
         X_test_processed: (np.ndarray)
@@ -269,10 +310,16 @@ def train_autoencoder_model(autoencoder: Model,
         epochs: (int)
             Veri setinin kac defa egitilecegi
             
+        callbacks_list: list
+            Asiri ogrenmeyi engellemek icin cagrilabilecek callback
+            
         Returns:
             history: History
                 Egitim geçmişini (loss, val_loss) iceren History objesi
     """
+    
+    if callbacks_list is None:
+        callbacks_list = []
     
     if autoencoder is None or not isinstance(autoencoder , Model):
         logging.warning("[WARNING] 'autoencoder' must be non-None Autoencoder model")
@@ -286,8 +333,13 @@ def train_autoencoder_model(autoencoder: Model,
         logging.warning("[WARNING] 'X_test_processed'  must be non-None NumPy array")
         return None
     
+    """
+    if not isinstance(callbacks_list, list):
+        logging.warning("[WARNING] 'callbacks' must be a list")
+        return None"""
+    
     if validation_data is None or not isinstance(validation_data, tuple):
-        logging.warnig("[WARNING] 'validation_data' must be non-None tuple")
+        logging.warning("[WARNING] 'validation_data' must be non-None tuple")
         return None 
     
     if not isinstance(batch_size, int) or (batch_size <= 0):
@@ -308,9 +360,11 @@ def train_autoencoder_model(autoencoder: Model,
             X_train_processed,
             epochs = epochs,
             validation_data = validation_data ,# (X_test_processed, X_test_processed),
-            verbose = 1
+            verbose = 1,
+            callbacks = callbacks_list
         ) 
         logging.info("[INFO] Autoencoder trained successfully")
+        return history
     except Exception as err:
         logging.error(f"[ERR] Autoencoder could not be trained: {err}")
         return None   
@@ -335,12 +389,12 @@ def extract_encoder(input_image: tf.Tensor,
             Encoder nesnesi doner
     """
     
-    if input_image is None or not isinstance(input_image, tf.Tensor):
-        logging.warning("[WARNING] 'input_image' must be non-None Keras Tensor")
+    if input_image is None or not tf.is_tensor(input_image):
+        logging.warning("[WARNING] 'input_image' must be non-None Keras or Tensorflow Tensor")
         return None 
     
-    if encoded is None or not isinstance(encoded, tf.Tensor):
-        logging.warning("[WARNING] 'encoded' must be non-None Keras Tensor")
+    if encoded is None or not tf.is_tensor(encoded):
+        logging.warning("[WARNING] 'encoded' must be non-None Keras or Tensorflow Tensor")
         return None 
     
     
@@ -398,7 +452,28 @@ def extract_decoder(autoencoder:Model
 def generate_encoded_and_decoded_images(encoder: Model,
                                         decoder: Model,
                                         X_test_processed: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """ 
     
+    Encode goruntuler ve decode edilmis goruntuleri olusturur
+    
+    Arguments:
+        encoder: Model
+            encoder objesi
+        
+        decoder: Model
+            decoder objesi
+            
+        X_test_processed: np.ndarray
+            Test veri seti oznitelikleri
+    
+    Returns:
+        encoded_images: np.ndarray
+            Encode edilmis resimler
+        
+        decoded_images:
+            Decode edilmis resimler
+    
+    """
     if encoder is None or not isinstance(encoder, Model):
         logging.warning("[WARNING] 'encoder' must be a non-None Model")
         return None, None 
@@ -434,17 +509,17 @@ def show_decoded_images(X_test_processed: np.ndarray,
     Autoencoder mimarisiyle uretilen gorselleri gorsellestirir
      
     Arguments:
-        X_test_processed: (np.ndarray):
+        X_test_processed: (np.ndarray)
             Gorsellestirilecek orijinal dizi
         
         decoded_images: (np.ndarray)
             Autoencoder ile olusturulan dizi
         
-        num_images: (int):
+        num_images: (int)
             Gorsellestirilecek veri sayisi
      
-        Returns:
-            Herhangi bir veri dondurmez
+    Returns:
+        Herhangi bir veri dondurmez
     """
     if X_test_processed is None or not isinstance(X_test_processed, np.ndarray):
         logging.warning("[WARNING] 'X_test_processed' must be non-None NumPy array")
@@ -494,10 +569,11 @@ def compute_ssim(original_img:np.ndarray,
             Kac gorsel icin hesaplamanin gerceklestirilecegi
     
     Returns:
-        ssim_score: list
+        ssim_scores: list
             structural_similarity ile hesaplanmis skorlar listesi
         
-        avg_ssim: float
+        
+        avg_ssim: float 
             Uretilen benzerliklerin ortalama degeri
     """
     
@@ -529,9 +605,98 @@ def compute_ssim(original_img:np.ndarray,
         return ssim_scores, avg_ssim
     except Exception as err:
         logging.error(f"[ERR]SSIM computation failed: {err}")
-        return None, None   
+        return None, None 
+      
 
 
+    
+
+def run_autoencoder_pipeline():
+    
+    # 1. load dataset
+    X_train, X_test = load_fashion_mnist() 
+
+    if X_train is None:
+        logging.warning("[WARNING] 'X_train' cannot be None. Pipeline failed!!!")
+        return None 
+    # 2. Preprocessed data 
+    X_train_processed, X_test_processed = preprocess_feautures(X_train= X_train, X_test= X_test)
+    
+    if X_train_processed is None:
+        logging.warning("[WARNING] 'X_train_processed' cannot be None. Pipeline failed!!!")
+        return None 
+    
+    
+    # 3. Build encoder and decoder
+    input_image, encoded_output, decoded_output = build_encoder_and_decoder(input_dim = 784) # 784, X_train_processed.shape[1])
+    
+    if input_image is None:
+        logging.warning("[WARNING] 'input_image' cannot be None. Pipeline failed!!!")
+        return None 
+    
+    
+    # define callbacks
+    early_stopping = setup_early_stopping()
+    callbacks_list = [early_stopping]
+    # 4. build autoencoder
+    autoencoder = built_autoencoder(
+        input_image = input_image,
+        decoded_output= decoded_output   
+    )
+    
+    if autoencoder is None:
+        logging.warning("[WARNING] 'autoencoder' cannot be None. Pipeline failed!!!")
+        return None 
+    
+    # 5. Train encoder
+    history = train_autoencoder_model(
+        autoencoder= autoencoder,
+        X_train_processed= X_train_processed,
+        X_test_processed= X_test_processed,
+        validation_data= (X_test_processed, X_test_processed),
+        callbacks_list = callbacks_list
+    )
+    if history is None:
+        logging.warning("[WARNING] 'history' cannot be None. Pipeline failed!!!")
+        return None 
+    
+    # extract encoder and decoder
+    encoder = extract_encoder(input_image= input_image, encoded=encoded_output)
+    if encoder is None:
+        logging.warning("[WARNING] 'encoder' cannot be None. Pipeline failed!!!")
+        return None 
+    
+    decoder = extract_decoder(autoencoder= autoencoder,
+                              encoding_dim = 64)
+    
+    if decoder is None:
+        logging.warning("[WARNING] 'decoder' cannot be None. Pipeline failed!!!")
+        return None 
+    
+    encoded_images, decoded_images = generate_encoded_and_decoded_images(encoder= encoder,
+                                                                         decoder= decoder,
+                                                                         X_test_processed= X_test_processed)
+    
+    if encoded_images is None:
+        logging.warning("[WARNING] 'encoded_images' cannot be None. Pipeline failed!!!")
+        return None 
+    
+    # Show decoded images
+    show_decoded_images(X_test_processed= X_test_processed,
+                        decoded_images= decoded_images,
+                        num_images = 10)
+    
+    
+    # Evaluate metrics
+    ssim_scores, avg_ssim = compute_ssim(original_img= X_test_processed,
+                                        reconstructed_img=decoded_images,
+                                        num_images= 10)
+    
+    
+if __name__ == '__main__':
+    run_autoencoder_pipeline()
+    
+    
     
         
 
