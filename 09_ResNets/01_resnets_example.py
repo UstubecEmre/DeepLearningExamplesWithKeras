@@ -13,7 +13,7 @@ from tensorflow.keras.layers import Conv2D, BatchNormalization, Activation, Add,
 from tensorflow.keras.models import Model
 from tensorflow.keras.optimizers import Adam 
 from tensorflow.keras.utils import to_categorical 
-
+import keras_tuner as kt
 from keras_tuner import HyperModel, RandomSearch
 from pathlib import Path 
 import os 
@@ -182,3 +182,101 @@ def residual_block(x,
 
 
 
+#%% define ResNetModel class
+class ResNetModel(HyperModel):
+    def build(self, hp):
+        # hyper parameter icin kullanilacak parametre
+        inputs = Input(shape= (28, 28, 1))
+        
+        # Add First Conv2D layer
+        x = Conv2D(filters = hp.Int('initial_filters' , min_value =32, max_value= 128, step = 32),
+                   kernel_size = 3, 
+                   padding = 'same',
+                   activation = 'relu')(inputs)
+        
+        x = BatchNormalization()(x)
+        
+        # Add residual blocks
+        for i in range(hp.Int('num_blocks', min_value = 1, max_value = 3, step = 1)):
+            x = residual_block(x, hp.Int('res_filters_'+str(i), min_value = 32, max_value = 128, step = 32))
+        
+        # siniflandirma katmani
+        # duzlestir
+        x = Flatten()(x)
+        x = Dense(128, activation  = 'relu')(x)
+        outputs = Dense(10, activation = 'softmax')(x)
+        
+        model = Model(inputs = inputs, outputs = outputs)
+        
+        # compile model
+        model.compile(
+            optimizer = Adam(hp.Float('learning_rate',min_value = 1e-4, max_value = 1e-2, sampling= "LOG")),
+                             loss = 'categorical_crossentropy',
+                             metrics= ['accuracy'])
+        
+        return model
+
+def generate_tuner(hypermodel: kt.HyperModel,
+                   directory: str | Path,
+                   project_name:str = "fashion_mnist_resnet",
+                   objective: str = 'val_accuracy',
+                   max_trials : int = 10,
+                   executions_per_trial: int = 1,
+                   ) -> kt.RandomSearch:
+    """ 
+    Arguments:
+        hypermodel (kt.HyperModel): Kullanilacak olan model
+        objective (str): Degerlendirme metrigi (default, 'val_accuracy')
+        max_trials (int): Kac farkli model denenecegi 
+        executions_per_trial (int): Her denemenin ne kadar gerceklestirilecegi
+        director (str | Path): Tuner instance'inin kaydedilecegi dosya yolu
+        project_name (str): Projenin ismi
+    
+    Returns:
+        tuner (kt.RandomSearch): RandomSearchTuner'dan turetilmis bir tuner nesnesi
+
+
+    """
+    
+    if hypermodel is None or not isinstance(hypermodel, kt.HyperModel):
+        logging.warning("[WARNING] 'hypermodel' must be non-None HyperModel instance")
+        return None 
+    
+    if not isinstance(objective,str):
+        logging.warning("[WARNING] 'objective' must be a string")
+        return None 
+    
+    if not isinstance(max_trials, int) or (max_trials <= 0):
+        logging.warning("[WARNING] 'max_trials' must be positive integer")
+        return None 
+    
+    if not isinstance(executions_per_trial, int) or (executions_per_trial <= 0):
+        logging.warning("[WARNING] 'executions_per_trial' must be positive integer")
+        return None
+    
+    if not isinstance(project_name, str):
+        logging.warning("[WARNING] 'project_name' must be a string")
+        return None 
+    
+    if not isinstance(directory, (str, Path)):
+        logging.warning("[WARNING] 'directory' must be a string or Path")
+        return None 
+    
+    if not directory:
+        logging.warning("[WARNING] 'directory' cannot be empty")
+        return None
+    
+    try:
+        tuner = RandomSearch(
+            hypermodel= hypermodel,
+            objective= objective,
+            max_trials = max_trials,
+            executions_per_trial = executions_per_trial,
+            directory = str(directory),
+            project_name = project_name
+        )
+        logging.info(f"[INFO] Tuner generated successfully: {project_name}")
+        return tuner 
+    except Exception as err:
+        logging.error(f"[ERR] Tuner could not be generated: {err}")
+        return None 
