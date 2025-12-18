@@ -280,3 +280,201 @@ def generate_tuner(hypermodel: kt.HyperModel,
     except Exception as err:
         logging.error(f"[ERR] Tuner could not be generated: {err}")
         return None 
+
+
+
+def run_tuner_search(tuner:kt.Tuner,
+                     processed_train_images: np.ndarray,
+                     encoded_train_labels: np.ndarray,
+                     validation_data: tuple,
+                     epochs: int = 5
+                    ):
+    """ 
+    tuner nesnesini kullanarak hiperparametre optimizasyonunu gerceklestirir
+      
+    
+    Arguments:
+        tuner (kt.Tuner): Tuner instance nesnesi
+        processed_train_images (np.ndarray): Normalize edilmis egitim seti oznitelikleri 
+        encoded_train_labels (np.ndarray): One-hot encode uygulanmis seti hedef degiskenleri
+        validation_data (tuple): Dogrulama seti (val_images, val_labels)
+        epochs (int): Her bir deneme (trial) için maksimum eğitim süresi.
+    Returns:
+        Herhangi bir deger dondurmez
+    """
+    if tuner is None or not isinstance(tuner, kt.Tuner):
+        logging.warning("[WARNING] 'tuner' must be non-None Tuner instance")
+        return  
+    
+    if processed_train_images is None or not isinstance(processed_train_images, np.ndarray):
+        logging.warning("[WARNING] 'processed_train_images' must be non-None NumPy array")
+        return  
+    
+    if encoded_train_labels is None or not isinstance(encoded_train_labels, np.ndarray):
+        logging.warning("[WARNING] 'encoded_train_labels' must be non-None NumPy array")
+        return  
+    
+    if not isinstance(validation_data, tuple):
+        logging.warning("[WARNING] 'validation_data' must be non-None tuple")
+        return  
+    
+    
+    if not isinstance(epochs, int) or (epochs <= 0):
+        logging.warning("[WARNING] 'epochs' must be a positive integer")
+        return 
+    
+    
+    if not hasattr(tuner, 'search'):
+        logging.warning("[WARNING] 'tuner' object must be have a 'search' attribute")
+        return
+     
+    try:
+        tuner.search(
+            processed_train_images,
+            encoded_train_labels,
+            epochs = epochs,
+            validation_data = validation_data
+        )    
+        logging.info("[INFO] Hyperparameter search completed")
+    except Exception as err:
+        logging.error(f"[ERR] Hyperparameter search failed: {err}")
+        return 
+    
+def find_best_model(tuner: kt.Tuner,
+                    num_models: int = 1
+                    )-> tf.keras.Model:
+    """ 
+    En iyi modeli dondurur
+    
+    Arguments:
+        tuner (kt.Tuner): Tuner instance nesnesi
+        num_models (int): Kac adet iyi modelin getirilecegi bilgisi
+    Returns:
+        best_model (tf.keras.Model): En iyi parametrelere sahip model
+    """
+    if tuner is None or not isinstance(tuner, kt.Tuner):
+        logging.warning("[WARNING] 'tuner' must be non-None Tuner instance")
+        return None 
+    
+    
+    if not isinstance(num_models, int) or (num_models <= 0):
+        logging.warning("[WARNING] 'num_models' must be a positive integer")
+        return None
+    
+    if not hasattr(tuner, 'get_best_models'):
+        logging.warning("[WARNING] 'tuner' object must be have a 'get_best_models' attribute")
+        return None 
+    
+    try:
+         best_models = tuner.get_best_models(num_models = num_models)
+         
+         if not best_models:
+             return None 
+         
+         best_model = best_models[0]
+         logging.info("[INFO] The best model was found successfully")
+         return best_model 
+    except Exception as err:
+        logging.error(f"[ERR] The best model could not be found: {err}")
+        return None 
+
+
+def evaluate_model(best_model: tf.keras.Model,
+                   processed_test_images: np.ndarray,
+                   encoded_test_labels: np.ndarray) -> tuple:
+    
+    """ 
+    En iyi model kullanilarak modelin kayip ve dogruluk degeri hesaplanir.
+    
+    Arguments:
+        best_model (tf.keras.Model): En iyi model
+        processed_test_images (np.ndarray) : Normalize edilmis egitim seti oznitelikleri
+        encoded_test_labels (np.ndarray): One-hot encoding ile sayisallastirilmis hedef degisken dizisi
+    
+    Returns:
+        tuple (test_loss, test_accuracy):
+            * test_loss (float): Test setinin kayip degeri
+            * test_accuracy (float): Test setinin dogruluk degeri
+    """
+    
+    if best_model is None or not isinstance(best_model , tf.keras.Model):
+        logging.warning("[WARNING] 'best_model' must be non-None Model instance")
+        return None , None 
+    
+    if processed_test_images is None or not isinstance(processed_test_images, np.ndarray):
+        logging.warning("[WARNING] 'processed_test_images' must be non-None NumPy array")
+        return None, None 
+    
+    if encoded_test_labels is None or not isinstance(encoded_test_labels, np.ndarray):
+        logging.warning("[WARNING] 'encoded_test_labels' must be non-None NumPy array")
+        return None, None 
+    
+    if not hasattr(best_model, 'evaluate'):
+        logging.warning("[WARNING] 'best_model' must be have an 'evaluate' attribute")
+        return None , None 
+    
+    try:
+        test_loss, test_acc = best_model.evaluate(processed_test_images, encoded_test_labels)
+        logging.info(f"[INFO] Test Loss: {test_loss:.4f}, Test Accuracy: {test_acc:.4f}")
+        return test_loss, test_acc
+    except Exception as err:
+        logging.error(f"[ERR] Test train and accuracy values could not be calculated: {err}")
+        return None, None
+   
+def visualize_metrics(history: tf.keras.callbacks.History,
+                      plot: bool = False):
+    
+    """ 
+    Elimizde tum egitim gecmisini tutan History nesnesi bulunuyorsa gorsellestirilme gerceklestirilebilir
+    
+    Arguments:
+        history (tf.keras.callbacks.History): History nesnesi
+        plot (bool): Grafigin cizdirilip cizdirilmeyecegi bilgisi
+    
+    Returns:
+        Herhangi bir deger dondurmemektedir
+    
+    """
+        
+    if history is None or not isinstance(history, tf.keras.callbacks.History):
+        logging.warning("[WARNING] 'history' must be non-None History object")
+        return 
+    if not isinstance(plot,bool):
+        logging.warning("[WARNING] 'plot' must be a boolean")
+        return 
+    
+    if not hasattr(history, 'history'):
+        logging.warning("[WARNING] 'history' object must be have a 'history' attribute")
+        return None 
+    
+    try:
+        if plot:
+            plt.figure(figsize = (15, 10))
+            plt.subplot(1, 2, 1)
+            plt.plot(history.history["accuracy"], label = 'Training Accuracy', color = 'forestgreen', lw = 1.5, marker = "o")
+            plt.plot(history.history['val_accuracy'], label = 'Validation Accuracy', lw = 1.5, color = 'darkorange', marker = 'o')
+            plt.title("Training and Validation Accuracy")
+            plt.xlabel("Epochs")
+            plt.ylabel("Accuracy")
+            plt.grid(True)
+            plt.legend()
+            # Visualize loss values
+        
+            plt.subplot(1, 2, 2)
+            plt.plot(history.history["loss"], label = 'Training Loss', color = 'teal', lw = 1.5, marker = "o")
+            plt.plot(history.history['val_loss'], label = 'Validation Loss', lw = 1.5, color = 'darkorange', marker = 'o')
+            plt.title("Training and Validation Loss")
+            plt.xlabel("Epochs")
+            plt.ylabel("Loss")
+            plt.grid(True)
+            plt.legend()
+            plt.tight_layout()
+            plt.show()
+            plt.close()
+        else:
+            logging.info("[INFO] Visualization is skipped because 'plot' parameter is set to False.")
+            return 
+    except Exception as err:
+        logging.error(f"[ERR] Visualization failed: {err}")
+        return         
+            
