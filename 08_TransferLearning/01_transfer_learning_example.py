@@ -1035,3 +1035,133 @@ def save_images_and_report(history:tf.keras.callbacks.History,
     except Exception as err:
         logging.error(f"[ERR] Saving failed: {err}")
         return 
+
+
+def run_transfer_learning_pipeline():
+    # 1.Load image df
+    image_df = generate_image_df(folders_path="D:/Datasets/DrugVision/DataCombined")
+    
+    if image_df is None:
+        logging.warning("[WARNING] 'imge_df' cannot be None. Pipeline failed!!!")
+    
+    # optional (Visualize some images)
+    visualize_some_samples(image_df = image_df)
+
+    # 2. Train and test split
+    train_df, test_df = split_train_and_test_df(image_df= image_df)
+    
+    if train_df is None:
+        logging.warning("[WARNING] 'train_df' cannot be None. Pipeline failed: !!!")
+        return None 
+    
+    # 3. Create train generator and test generator
+    train_generator, test_generator = create_generator()
+    
+    if train_generator is None:
+        logging.warning("[WARNING] 'train_generator' cannot be None. Pipeline failed !!!")
+        return None 
+    
+    # 4. Generate train and val images
+    train_images, val_images = generate_train_and_val_images_with_flow(train_generator= train_generator,
+                                                                       dataframe= train_df)
+    
+    if train_images is None:
+        logging.warning("[WARNING] 'train_images' cannot be None. Pipeline failed !!!")
+        return None 
+    
+    # 5. Generate test images 
+    test_images = generate_test_images_with_flow(test_generator= test_generator,
+                                                 dataframe= test_df)
+    
+    if test_images is None:
+        logging.warning("[WARNING] 'test_images' cannot be None. Pipeline failed !!!")
+        return None 
+    
+    
+    # 6. Pretrained model
+    pretrained_model = implement_pretrained_model()
+    
+    if pretrained_model is None:
+        logging.warning("[WARNING] 'pretrained_model' cannot be None. Pipeline failed !!!")
+        return None 
+    
+    # 7. Build model
+    model = build_model(pretrained_model= pretrained_model)
+    
+    if model is None:
+        logging.warning("[WARNING] 'model' cannot be None. Pipeline failed !!!")
+        return None 
+    
+    # 8. Compile model
+    compiled_model = compile_model(model= model)
+    
+    if compiled_model is None:
+        logging.warning("[WARNING] 'compiled_model' cannot be None. Pipeline failed !!!")
+        return None 
+    
+    
+    # callbacks
+    
+    early_stopping = setup_early_stopping()
+    model_checkpoint = setup_model_checkpoint(checkpoint_path = CHECKPOINT_PATH)
+    callbacks_list = [early_stopping, model_checkpoint]
+    
+    if early_stopping is None or model_checkpoint is None:
+        logging.warning("[WARNING] 'early_stopping' or 'model_checkpoint' cannot be None. Pipeline failed !!!")
+        return None 
+    
+    # 9. Train model
+    history = train_model(model = compiled_model
+                          ,train_images= train_images,
+                          steps_per_epoch= len(train_images),
+                          val_images= val_images,
+                          validation_steps= len(val_images),
+                          epochs= 10,
+                          callbacks_list= callbacks_list
+                          )
+    
+    if history is None:
+        logging.warning("[WARNING] 'history' cannot be None. Pipeline failed !!!")
+        return None 
+    
+    
+    # Make prediction
+    pred_labels = make_predict(model = model, 
+                               train_images= train_images,
+                               test_images= test_images
+                               )
+    
+    if not pred_labels:
+        logging.warning("[WARNING] 'pred_labels' cannot be None or empty. Pipeline failed")
+        return None 
+    
+    
+    # 10 . Evaluate model
+    ## 10.1. Loss and accuracy metrics
+    loss, accuracy = evaluate_model(model = model,
+                                    test_images= test_images)
+    
+    print(f"Loss: {loss:.4f}, Accuracy: {accuracy:.4f}")
+    
+    
+    ## 10.2. Visualize metrics and predictions
+    visualize_metrics(history= history, plot= True)
+    
+    visualize_predictions(test_df= test_df,
+                          pred_labels= pred_labels,
+                          num_samples= 10
+                          )
+    
+    ## 10.3. classification report 
+    y_test = list(test_df.label)
+    clf_report = get_classification_report(y_test = y_test, y_pred = pred_labels)
+    print(f"Classification Report:\n {clf_report}")
+    
+    save_images_and_report(
+        history= history,
+        clf_report= clf_report,
+        save_path= MODELS_PATH,
+        save= True 
+    )
+if __name__ == '__main__':
+    run_transfer_learning_pipeline()
