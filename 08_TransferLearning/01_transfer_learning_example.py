@@ -24,7 +24,7 @@ from tensorflow.keras.layers.experimental import preprocessing
 from tensorflow.keras.applications import MobileNetV2
 
 # tip guvenlikli calismak icin 
-from tensorflow.keras.preprocessing.image import DataFrameIterator
+from tensorflow.keras.preprocessing.image import Iterator
 from tensorflow.keras.callbacks import Callback
 from typing import List, Union
 
@@ -38,6 +38,10 @@ warnings.filterwarnings("ignore")
 
 #%% Build fileimage, imagedf
 # d:\Datasets\DrugVision\DataCombined
+PROJECT_ROOT = Path(__file__).resolve().parent.parent # KERASDERINOGRENME
+MODELS_PATH = PROJECT_ROOT / "models"
+CHECKPOINT_PATH = MODELS_PATH / "pharmaceutical_drugs_and_vitamins_classification_model_checkpoint"
+
 
 def generate_image_df(folders_path: str|Path):
     if folders_path is None or not isinstance(folders_path, (str, Path)):
@@ -140,21 +144,14 @@ def split_train_and_test_df(image_df: pd.DataFrame,
     Veri setini train_df ve test_df olarak ikiye ayirir.
     
     Arguments:
-        image_df: pd.DataFrame
-            Egitim ve test verisine bolunecek Pandas DataFrame
-        
-        test_size: float
-            Test seti orani
-        
-        random_state: int
-            Rastgelelik 
+        image_df (pd.DataFrame):Egitim ve test verisine bolunecek Pandas DataFrame
+        test_size (float):Test seti orani
+        random_state (int): Rastgelelik 
         
     Returns:
-        train_df: pd.DataFrame
-            Egitim DataFrame'i
-        
-        test_df: pd.DataFrame
-            Test DataFrame'i
+        tuple: (train_df, test_df)
+            * train_df (pd.DataFrame): Model egitiminde kullanilacak olan veri seti
+            * test_df (pd.DataFrame): Model testinde kullanilacak olan veri set
     
     """
     if image_df is None or not isinstance(image_df,pd.DataFrame) :
@@ -194,15 +191,12 @@ def create_generator(validation_split: float = 0.2):
     ImageDataGenerator sinifindan train_generator ve test_generator instance'lari uretir
     
     Arguments:
-        validation_split: float
-            Ayrilacak validasyon setinin orani
+        validation_split (float): Ayrilacak validasyon setinin orani
     
     Returns:
-        train_generator:
-            Egitim icin gerekli ImageDataGenerator nesnesi
-        
-        test_generator: 
-            Test icin gerekli ImageDataGenerator nesnesi
+        tuple: (train_generator, test_generator)    
+            * train_generator (Iterator): Egitim icin gerekli ImageDataGenerator nesnesi
+            * test_generator (Iterator): Test icin gerekli ImageDataGenerator nesnesi
     """
     
     if not isinstance(validation_split, float) or not (0 < validation_split < 1 ):
@@ -238,33 +232,18 @@ def generate_train_and_val_images_with_flow(train_generator, # :keras.src.legacy
     Train generator kullanilarak egitim ve dogrulama gorselleri uretilir
     
     Arguments:
-        train_generator:
-            train_generator nesnesi
-        
-        dataframe: pd.DataFrame
-            Kullanilacak olan Pandas DataFrame'i
-    
-        x_col: str 
-            Veri setinde yer alan oznitelik degiskeninin sutun adi
-            
-        y_col: str
-            Veri setinde yer alan hedef degisken sutununun ismi
-        
-        target_size: tuple
-            MobileNetV2 icin gerekli olan hedef degisken boyutu
-        
-        batch_size: int
-            Verilerin kacarli kacarli alianacagi bilgisi
-        
-        seed: int
-            Rastgelelik tohumu sayisi
+        train_generator (Iterator): train_generator nesnesi
+        dataframe (pd.DataFrame) : Kullanilacak olan Pandas DataFrame'i
+        x_col (str): Veri setinde yer alan oznitelik degiskeninin sutun adi
+        y_col (str):Veri setinde yer alan hedef degisken sutununun ismi
+        target_size (tuple): MobileNetV2 icin gerekli olan hedef degisken boyutu
+        batch_size (int): Verilerin kacarli kacarli alianacagi bilgisi
+        seed (int): Rastgelelik tohumu sayisi
         
     Returns:
-        train_images: DataFrameIterator
-            Egitim seti gorselleri
-        
-        val_images: DataFrameIterator
-            Dogrulama seti gorselleri
+        tuple: (train_images, val_images)
+            * train_images (Iterator): Egitim seti gorselleri
+            * val_images (Iterator): Dogrulama seti gorselleri
         
     """
     if train_generator is None :
@@ -354,36 +333,21 @@ def generate_test_images_with_flow(test_generator, # :keras.src.legacy.preproces
                               target_size: tuple = (224, 224),
                               batch_size: int =64,
                               seed : int = 42
-                              ):# -> DataFrameIterator:
+                              ):# -> Iterator:
     """ 
     Test generator kullanilarak egitim ve dogrulama gorselleri uretilir
     
     Arguments:
-        test_generator:
-            train_generator nesnesi
-        
-        dataframe: pd.DataFrame
-            Kullanilacak olan Pandas DataFrame'i
-    
-        x_col: str 
-            Veri setinde yer alan oznitelik degiskeninin sutun adi
-            
-        y_col: str
-            Veri setinde yer alan hedef degisken sutununun ismi
-        
-        target_size: tuple
-            MobileNetV2 icin gerekli olan hedef degisken boyutu
-        
-        batch_size: int
-            Verilerin kacarli kacarli alianacagi bilgisi
-        
-        seed: int
-            Rastgelelik tohumu sayisi
+        test_generator (Iterator): train_generator nesnesi
+        dataframe (pd.DataFrame): Kullanilacak olan Pandas DataFrame'i
+        x_col (str): Veri setinde yer alan oznitelik degiskeninin sutun adi
+        y_col (str): Veri setinde yer alan hedef degisken sutununun ismi
+        target_size (tuple):MobileNetV2 icin gerekli olan hedef degisken boyutu
+        batch_size (int): Verilerin kacarli kacarli alianacagi bilgisi
+        seed (int): Rastgelelik tohumu sayisi
         
     Returns:
-        test_images: DataFrameIterator
-            Test seti gorselleri
-
+        test_images (Iterator): Test seti gorselleri
         
     """
     if test_generator is None :
@@ -457,10 +421,11 @@ def generate_test_images_with_flow(test_generator, # :keras.src.legacy.preproces
 def create_resize_and_rescale_object():
     """ 
     MobileNet icin gerekli olan formata veri setlerini donusturur
-    
+    Arguments:
+        Herhangi bir arguman almamaktadir.
+        
     Returns:
-        resize_and_rescale:
-            Veri on isleme pipeline'ini dondurur
+        resize_and_rescale: Veri on isleme pipeline'ini dondurur
     """
     try:
         resize_and_rescale = tf.keras.Sequential(
@@ -476,25 +441,20 @@ def create_resize_and_rescale_object():
 
 
 
-def pretrained_model(input_shape: tuple = (224, 224, 3)):
+def implement_pretrained_model(input_shape: tuple = (224, 224, 3)):
     
     """ 
     MobileNetV2 modeli kullanilarak onceden egitilmis modelin son katmanlari return eder
     
     Arguments:
-        input_shape: tuple
-            MobileNetV2 boyutuna sahip olmasi beklenen girdi dizisi
+        input_shape (tuple): MobileNetV2 boyutuna sahip olmasi beklenen girdi dizisi
     
     Returns:
-        pretrained_model:
-            MobileNetV2 ile egitilmis model
+        pretrained_model (tf.keras.Model): MobileNetV2 ile egitilmis model
     """ 
     if not isinstance(input_shape, tuple):
         logging.warning("[WARNING] 'input_shape' must be a tuple (like (224,224,3))")
         return None 
-    
-    
-    
     try:
         pretrained_model = MobileNetV2(
             input_shape = input_shape,
@@ -522,18 +482,12 @@ def setup_early_stopping(monitor:str = 'val_accuracy',
     Asiri ogrenmeyi engellemek amaciyla gelistirilen erken durdurma callback nesnesi
     
     Argments:
-        monitor: str
-            Degerlendirme metrigi
-        
-        patience: str
-            Degerlendirme metriginde dikkate alinacak adim sayisi
-        
-        restore_best_weights: bool
-            Sadece en iyi agirliklarini dondur
+        monitor (str): Degerlendirme metrigi
+        patience (int): Degerlendirme metriginde dikkate alinacak adim sayisi
+        restore_best_weights (bool): Sadece en iyi agirliklarini dondur
         
     Returns:
-        early_stopping:
-            EarlyStopping'den turetilen erken durdurma callback nesnesi
+        early_stopping (tf.keras.callbacks): EarlyStopping'den turetilen erken durdurma callback nesnesi
     
     """
     
@@ -571,18 +525,12 @@ def setup_model_checkpoint(
     
     Arguments:
     
-        checkpoint_path: str | Path
-            Modelin kaydedilecegi dosya yolu
-        
-        monitor: str
-            Degerlendirme metrigi        
-        
-        save_best_only: bool
-            Sadece en iyi degerlerin dondurulecegi
+        checkpoint_path (str | Path):Modelin kaydedilecegi dosya yolu
+        monitor (str): Degerlendirme metrigi        
+        save_best_only (bool): Sadece en iyi degerlerin dondurulecegi
     
     Returns:
-        model_checkpoint:
-            ModelCheckpoint sinifindan turetilen model kaydetme callback nesnesi
+        model_checkpoint (tf.keras.callbacks): ModelCheckpoint sinifindan turetilen model kaydetme callback nesnesi
     """
     
     if checkpoint_path is None or not isinstance(checkpoint_path, (str, Path)):
@@ -623,18 +571,12 @@ def build_model(pretrained_model,
     Onceden egitilmis modeli kullanarak (transfer ogrenmesiyle) model egitimi gerceklestirir
     
     Arguments:
-        pretrained_model: tf.keras.Model
-            Onceden egitilmis model nesnesi
-        
-        num_classes: int 
-            Cikti katmani sayisi (default: 10)
-        
-        dropout_rate: float
-            Rastgele sonumlenecek noronlarin orani (default: 0.3)
+        pretrained_model (tf.keras.Model): Onceden egitilmis model nesnesi
+        num_classes (int): Cikti katmani sayisi (default: 10)
+        dropout_rate (float): Rastgele sonumlenecek noronlarin orani (default: 0.3)
      
     Returns:
-        full_model: tf.keras.Model
-            Elde edilen model 
+        full_model (tf.keras.Model): Elde edilen model 
 
     """
     if pretrained_model is None:
@@ -681,21 +623,13 @@ def compile_model(model,
     Modelin derlenmesini gerceklestirir
     
     Arguments:
-        model: tf.keras.Model
-            Derlenecek model
-        
-        learning_rate: float | int
-            Optimizer icin gerekli olan ogrenme orani (default: 0.0001)
-        
-        loss: str
-            Kayip degeri hesaplama yontemi (default: 'categorical_crossentropy')
-        
-        metrics: list
-            Degerlendirme metrigi listesi (default: ['accuracy'])
+        model (tf.keras.Model):Derlenecek model
+        learning_rate (float | int):Optimizer icin gerekli olan ogrenme orani (default: 0.0001)
+        loss (str): Kayip degeri hesaplama yontemi (default: 'categorical_crossentropy')
+        metrics (list): Degerlendirme metrigi listesi (default: ['accuracy'])
         
     Returns:
-        model: tf.keras.Model
-            Derlenmis (compiled) model nesnesi
+        model (tf.keras.Model): Derlenmis (compiled) model nesnesi
     """
     if model is None:
         logging.warning("[WARNING] 'model' cannot be None")
@@ -731,9 +665,9 @@ def compile_model(model,
         return None 
     
 def train_model(model: tf.keras.Model,
-                train_images: DataFrameIterator,
+                train_images: Iterator,
                 steps_per_epoch: int,
-                val_images: DataFrameIterator,
+                val_images: Iterator,
                 validation_steps: int,
                 epochs:int,
                 callbacks_list: List[Callback]) -> tf.keras.callbacks.History:
@@ -741,42 +675,28 @@ def train_model(model: tf.keras.Model,
     Transfer ogrenmesiyle olusturulan modelin egitimini gerceklestirir
     
     Arguments:
-        model: tf.keras.Model
-            Egitimi gerceklestirilecek compiled edilmis model
-        
-        train_images: DataFrameIterator
-            Egitimde kullanilacak olan gorsel generator nesnesi
-        
-        steps_per_epoch:
-            Her epoch'ta gerceklestirilecek batch adim sayisi
-        
-        val_images:
-            Dogrulama verisi generator nesnesi
-        
-        validation_steps:
-            Doguralama adim sayisi
-            
-        epochs:
-            Egitimdeki verinin bastan sona ne kadar gosterilecegi
-        
-        callbacks_list:
-            Modelin asiri ogrenmesini ve kaydetmesini saglayan callback nesneleri
+        model (tf.keras.Model): Egitimi gerceklestirilecek compiled edilmis model
+        train_images (Iterator): Egitimde kullanilacak olan gorsel generator nesnesi
+        steps_per_epoch (int): Her epoch'ta gerceklestirilecek batch adim sayisi
+        val_images (Iterator):Dogrulama verisi generator nesnesi
+        validation_steps (int): Dogrulama adim sayisi
+        epochs (int: Egitimdeki verinin bastan sona ne kadar gosterilecegi
+        callbacks_list (list): Modelin asiri ogrenmesini ve kaydetmesini saglayan callback nesneleri
         
     Returns:
-        history: tf.keras.callbacks.History
-            Egitim metriklerini iceren history nesnesi
+        history (tf.keras.callbacks.History): Egitim metriklerini iceren history nesnesi
     """
     
     if model is None or not isinstance(model, tf.keras.Model):
         logging.warning("[WARNIG] 'model' object must be non-None Model")
         return None 
     
-    if train_images is None or not isinstance(train_images, DataFrameIterator):
-        logging.warning("[WARNING] 'train_images' argument must be non-None DataFrameIterator instance")
+    if train_images is None or not isinstance(train_images, Iterator):
+        logging.warning("[WARNING] 'train_images' argument must be non-None Iterator instance")
         return None
     
-    if val_images is None or not isinstance(val_images, DataFrameIterator):
-        logging.warning("[WARNING] 'val_images' argument must be non-None DataFrameIterator instance")
+    if val_images is None or not isinstance(val_images, Iterator):
+        logging.warning("[WARNING] 'val_images' argument must be non-None Iterator instance")
         return None
     
     if not isinstance(validation_steps, int) or (validation_steps <= 0):
@@ -813,29 +733,24 @@ def train_model(model: tf.keras.Model,
 
 
 def evaluate_model(model:tf.keras.Model,
-                   test_images: DataFrameIterator)->tuple:
+                   test_images: Iterator)->tuple:
     """ 
     Model degerlendirmesini gerceklestirir
     
     Arguments:
-        model: tf.keras.Model
-            Degerlendirilmesi gerceklestirilecek model
-        
-        test_images: DataFrameIterator
-            Tahmin icin kullanilacak DataFrameIterator nesnesi
-    Returns:
-        loss: 
-            Kayip degeri
-        
-        accuracy:
-            Dogruluk degeri
+        model (tf.keras.Model): Degerlendirilmesi gerceklestirilecek model
+        test_images (Iterator):Tahmin icin kullanilacak Iterator nesnesi
+    Returns: 
+        tuple: (loss, accuracy)
+            * loss (float): Kayip degeri
+            * accuracy (float): Dogruluk degeri
     """
     if model is None or not isinstance(model, tf.keras.Model):
         logging.warning("[WARNING] 'model' object must be a non-None Model")
         return None, None 
     
-    if test_images is None or not isinstance(test_images, DataFrameIterator):
-        logging.warning("[WARNING] 'test_images' must be non-None DataFrameIterator instance")
+    if test_images is None or not isinstance(test_images, Iterator):
+        logging.warning("[WARNING] 'test_images' must be non-None Iterator instance")
         return None, None 
     
     if not hasattr(model, 'evaluate'):
@@ -854,11 +769,9 @@ def visualize_metrics(history: tf.keras.callbacks.History, plot: bool = False):
     History nesnesinde yer alan metriklerin gorsellestirmesini saglar
     
     Arguments:
-        history: 
-            Gorsellestirilecek metrikleri barindiran History nesnesi ornegi
-        
-        plot:
-            Gorsellestirme yapilip yapilmayacagi bilgisi
+        history (tf.keras.callbacks.History): Gorsellestirilecek metrikleri barindiran History nesnesi ornegi
+        plot (bool):Gorsellestirme yapilip yapilmayacagi bilgisi
+    
     Returns:
         Herhangi bir deger dondurmez
     """
@@ -909,37 +822,31 @@ def visualize_metrics(history: tf.keras.callbacks.History, plot: bool = False):
 
 
 def make_predict(model: tf.keras.Model,
-                 test_images: DataFrameIterator,
-                 train_images: DataFrameIterator)->list:
+                 test_images: Iterator,
+                 train_images: Iterator)->list:
     
     """ 
     Egitilmis modeli kullanarak tahmin gerceklestirir.
     
     Arguments:
-        model: tf.keras.Model
-            Egitilmis model
-        
-        test_images: DataFrameIterator
-            Test verisi generator nesnesi
-        
-        train_images: DataFrameIterator
-            Egitim verisi generator nesnesi
+        model (tf.keras.Model):Egitilmis model
+        test_images (Iterator): Test verisi generator nesnesi
+        train_images (Iterator): Egitim verisi generator nesnesi
     
     Returns:
-        pred_labels: list
-            Etiketli tahmin listesi
+        pred_labels (list): Etiketli tahmin listesi
     
     """
     if model is None or not isinstance(model, tf.keras.Model):
         logging.warning("[WARNING] 'model' must be non-None Model instance")
         return [] 
     
-    if test_images is None or not isinstance(test_images,DataFrameIterator):
-        logging.warning("[WARNING] 'test_images' must be non-None DataFrameIterator instance")
+    if test_images is None or not isinstance(test_images,Iterator):
+        logging.warning("[WARNING] 'test_images' must be non-None Iterator instance")
         return [] 
     
-    if train_images is None or not isinstance(train_images,DataFrameIterator):
-        logging.warning("[WARNING] 'train_images' must be non-None DataFrameIterator instance")
+    if train_images is None or not isinstance(train_images,Iterator):
+        logging.warning("[WARNING] 'train_images' must be non-None Iterator instance")
         return [] 
     
     if not hasattr(model, 'predict'):
@@ -975,29 +882,18 @@ def visualize_predictions(
     num_samples: int = 10):
   
     """
-      Tahmin performansini gorsellestirir. Dogru tahmin edilenleri yesil, 
+    Tahmin performansini gorsellestirir. Dogru tahmin edilenleri yesil, 
     yanlis tahmin edilenleri kirmizi ile belirgin kilar
 
     Arguments:
-        test_df: pd.DataFrame
-            Test veri seti
-        
-        pred_labels: list
-            Tahminde kullanilacak olan siniflarin tahmin etiketleri listesi
-        
-        num_samples: int
-            Gorsellestirilecek ornek sayisi (default : 10)
-        
-        nrows: int
-            Satir sayisi
-        
-        ncols: int
-            Sutun sayisi 
+        test_df (pd.DataFrame):Test veri seti
+        pred_labels (list): Tahminde kullanilacak olan siniflarin tahmin etiketleri listesi
+        num_samples (int):Gorsellestirilecek ornek sayisi (default 10)
+        nrows (int): Satir sayisi
+        ncols (int): Sutun sayisi 
 
     Returns:
         Herhangi bir deger dondurmemektedir
-    
-    
     """
 
     if test_df is None or not isinstance(test_df, pd.DataFrame):
@@ -1030,16 +926,19 @@ def visualize_predictions(
     plt.figure(figsize=(15, 8))
  
     for i, idx in enumerate(random_indices):
-        plt.subplot(nrows, ncols , idx + 1)
+        plt.subplot(nrows, ncols , i + 1)
         
-        img_path = test_df.filepath.iloc[ax]
+        img_path = test_df.filepath.iloc[idx]
         img = plt.imread(img_path)
         plt.imshow(img)
         
-        true_label = test_df.label.iloc[ax]
+        true_label = test_df.label.iloc[idx]
         pred_label = pred_labels[idx]
-        color= 'green' if true_label == pred_label else 'red'
-        plt.title(f"True: {true_label}\nPred: {pred_label}", color=color, fontsize=10)
+        
+        current_pred = pred_labels[idx]
+        
+        color= 'green' if true_label == current_pred else 'red'
+        plt.title(f"True: {true_label}\nPred: {current_pred}", color=color, fontsize=10)
         plt.axis('off')
     plt.tight_layout()
     plt.show()
@@ -1051,15 +950,11 @@ def get_classification_report(y_test: list,
     Siniflandirma raporunu getirir
     
     Arguments: 
-        y_test:
-            Gercek veriler
-        
-        y_pred:
-            Tahmin edilen veriler
+        y_test: Gercek veriler
+        y_pred: Tahmin edilen veriler
     
     Returns:    
-        clf_report: str
-            Siniflandirma raporu
+        clf_report (str): Siniflandirma raporu
 
     """
     
@@ -1079,6 +974,64 @@ def get_classification_report(y_test: list,
         logging.error(f"[ERR] Classification report could not be generated: {err}")
         return None 
 
+
+def save_images_and_report(history:tf.keras.callbacks.History,
+                           clf_report: str,
+                           save_path: str|Path,
+                           save:bool = False):
     
+    """ 
+    Olusturulan Loss-Accuracy grafikleri ile Siniflandirma Raporunu ilgili yola kaydeder.
+    
+    Arguments:
+        history (tf.keras.callbacks.History): Modelin history bilgisini tutan History nesnesi
+        clf_report (str): Kaydedilecek siniflandirma raporu
+        save_path (str | Path): Kaydedilecek dosya yolu
+        save (bool): Kaydedilip kaydedilmecegi bilgisi
+    
+    Returns:
+        Herhangi bir deger dondurmemektedir
+    
+    """
+    if history is None or not isinstance(history, tf.keras.callbacks.History):
+        logging.warning("[WARNING] 'history' object must be non-None History instance")
+        return 
+    
+    if not isinstance(save_path, (str, Path)):
+        logging.warning("[WARNING] 'save_path' must be a str or Path")
+        return 
+    
+    if len(save_path)==0:
+        logging.warning("[WARNING] 'save_path' cannot be None")
+        return 
+    
+    if not isinstance(save, bool):
+        logging.warning("[WARNING] 'save' argument must be a boolean")
+        return 
+    
+    if not save:
+        logging.info("[INFO] Saving is disabled (save=False).")
+        return
+    
+    if clf_report is None:
+        logging.warning("[WARNING] 'clf_report' cannot be None")
+        return 
+    
+     
+    try:
+        # klasor yoksa olustur
+        save_path.mkdir(parents = True, exist_ok = True)
 
-
+        plot_filename  = save_path / 'training_metrics.png'
+        
+        plt.savefig(plot_filename)
+        
+        # Raporu kaydedelim
+        
+        report_filename = save_path / "transfer_learning_example_classification_report.txt"
+        with open(report_filename, "w" ,encoding = 'utf-8') as file:
+            file.write(clf_report)
+        logging.info(f"[INFO] Report and plots saved successfully to {save_path}")
+    except Exception as err:
+        logging.error(f"[ERR] Saving failed: {err}")
+        return 
