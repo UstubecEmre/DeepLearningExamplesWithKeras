@@ -23,6 +23,11 @@ from tensorflow.keras import Model
 from tensorflow.keras.layers.experimental import preprocessing
 from tensorflow.keras.applications import MobileNetV2
 
+# tip guvenlikli calismak icin 
+from tensorflow.keras.preprocessing.image import DataFrameIterator
+from tensorflow.keras.callbacks import Callback
+from typing import List, Union
+
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import classification_report
 
@@ -612,23 +617,23 @@ def setup_model_checkpoint(
     
 def build_model(pretrained_model,
                 # resize_and_rescale, onceden scale edildi
-                dropout_rate: float,
+                dropout_rate: float = 0.3,
                 num_classes: int = 10):
     """ 
     Onceden egitilmis modeli kullanarak (transfer ogrenmesiyle) model egitimi gerceklestirir
     
     Arguments:
-        pretrained_model:
+        pretrained_model: tf.keras.Model
             Onceden egitilmis model nesnesi
         
-        num_classes:
-            Cikti katmani sayisi
+        num_classes: int 
+            Cikti katmani sayisi (default: 10)
         
         dropout_rate: float
-            Rastgele sonumlenecek noronlarin orani
+            Rastgele sonumlenecek noronlarin orani (default: 0.3)
      
     Returns:
-        full_model:
+        full_model: tf.keras.Model
             Elde edilen model 
 
     """
@@ -666,4 +671,414 @@ def build_model(pretrained_model,
     except Exception as err:
         logging.error(f"[ERR] Model could not be built: {err}")
         return None 
-         
+        
+def compile_model(model, 
+                  learning_rate: int | float = 0.0001,
+                  loss: str = 'categorical_crossentropy',
+                  metrics: list = None):
+    
+    """ 
+    Modelin derlenmesini gerceklestirir
+    
+    Arguments:
+        model: tf.keras.Model
+            Derlenecek model
+        
+        learning_rate: float | int
+            Optimizer icin gerekli olan ogrenme orani (default: 0.0001)
+        
+        loss: str
+            Kayip degeri hesaplama yontemi (default: 'categorical_crossentropy')
+        
+        metrics: list
+            Degerlendirme metrigi listesi (default: ['accuracy'])
+        
+    Returns:
+        model: tf.keras.Model
+            Derlenmis (compiled) model nesnesi
+    """
+    if model is None:
+        logging.warning("[WARNING] 'model' cannot be None")
+        return None 
+    
+    if not isinstance(learning_rate, (int, float)) or (learning_rate <= 0):
+        logging.warning("[WARNING] 'learning_rate' must be a positive number")
+        return None
+    
+    if not isinstance(loss, str):
+        logging.warning("[WARNING] 'loss' must be a string")
+        return None 
+    
+    if metrics is None:
+        metrics = ["accuracy"]
+        
+    if not hasattr(model, 'compile'):
+        logging.warning("[WARNING] 'model' object must be have a 'compile' attribute")
+        return None 
+        
+    try:
+        optimizer = Adam(learning_rate = learning_rate)
+        
+        model.compile(
+            optimizer = optimizer, 
+            loss = loss,
+            metrics = metrics
+        )
+        logging.info("[INFO] Model compiled successfully")
+        return model 
+    except Exception as err:
+        logging.error(f"[ERR] Model could not be compiled: {err}")
+        return None 
+    
+def train_model(model: tf.keras.Model,
+                train_images: DataFrameIterator,
+                steps_per_epoch: int,
+                val_images: DataFrameIterator,
+                validation_steps: int,
+                epochs:int,
+                callbacks_list: List[Callback]) -> tf.keras.callbacks.History:
+    """ 
+    Transfer ogrenmesiyle olusturulan modelin egitimini gerceklestirir
+    
+    Arguments:
+        model: tf.keras.Model
+            Egitimi gerceklestirilecek compiled edilmis model
+        
+        train_images: DataFrameIterator
+            Egitimde kullanilacak olan gorsel generator nesnesi
+        
+        steps_per_epoch:
+            Her epoch'ta gerceklestirilecek batch adim sayisi
+        
+        val_images:
+            Dogrulama verisi generator nesnesi
+        
+        validation_steps:
+            Doguralama adim sayisi
+            
+        epochs:
+            Egitimdeki verinin bastan sona ne kadar gosterilecegi
+        
+        callbacks_list:
+            Modelin asiri ogrenmesini ve kaydetmesini saglayan callback nesneleri
+        
+    Returns:
+        history: tf.keras.callbacks.History
+            Egitim metriklerini iceren history nesnesi
+    """
+    
+    if model is None or not isinstance(model, tf.keras.Model):
+        logging.warning("[WARNIG] 'model' object must be non-None Model")
+        return None 
+    
+    if train_images is None or not isinstance(train_images, DataFrameIterator):
+        logging.warning("[WARNING] 'train_images' argument must be non-None DataFrameIterator instance")
+        return None
+    
+    if val_images is None or not isinstance(val_images, DataFrameIterator):
+        logging.warning("[WARNING] 'val_images' argument must be non-None DataFrameIterator instance")
+        return None
+    
+    if not isinstance(validation_steps, int) or (validation_steps <= 0):
+        logging.warning("[WARNING] 'validation_steps' argument must be a positive integer")
+        return None 
+    
+    if not isinstance(epochs, int) or (epochs <= 0):
+        logging.warning("[WARNING] 'epochs' argument must be a positive integer")
+        return None 
+    
+    if not isinstance(callbacks_list, list):
+        logging.warning("[WARNING] 'callbacks' argument must be a list")
+        return None 
+    
+    if not hasattr(model, 'fit'):
+        logging.warning("[WARNING] 'model' object must be have a 'fit' attribute")
+        return None 
+    
+    try:
+        logging.info(f"[INFO] Training started for {epochs} epochs...")
+        history = model.fit(
+            train_images,
+            steps_per_epoch = steps_per_epoch,
+            validation_data = val_images,
+            validation_steps = validation_steps,
+            epochs = epochs,
+            callbacks = callbacks_list
+        ) 
+        logging.info("[INFO] Model trained successfully")
+        return history
+    except Exception as err:
+        logging.error(f"[ERR] Model could not be trained: {err}")
+        return None
+
+
+def evaluate_model(model:tf.keras.Model,
+                   test_images: DataFrameIterator)->tuple:
+    """ 
+    Model degerlendirmesini gerceklestirir
+    
+    Arguments:
+        model: tf.keras.Model
+            Degerlendirilmesi gerceklestirilecek model
+        
+        test_images: DataFrameIterator
+            Tahmin icin kullanilacak DataFrameIterator nesnesi
+    Returns:
+        loss: 
+            Kayip degeri
+        
+        accuracy:
+            Dogruluk degeri
+    """
+    if model is None or not isinstance(model, tf.keras.Model):
+        logging.warning("[WARNING] 'model' object must be a non-None Model")
+        return None, None 
+    
+    if test_images is None or not isinstance(test_images, DataFrameIterator):
+        logging.warning("[WARNING] 'test_images' must be non-None DataFrameIterator instance")
+        return None, None 
+    
+    if not hasattr(model, 'evaluate'):
+        logging.warning("[WARNING] 'model' object must be have a 'evaluate' attribute")
+        return None , None
+    try:
+        loss, accuracy = model.evaluate(test_images, verbose = 1)
+        logging.info(f"[INFO] Model evaluated successfully. Loss: {loss:.4f}, Accuracy: {accuracy:.4f}")
+        return loss, accuracy
+    except Exception as err:
+        logging.error(f"[ERR] Model could not be evaluated: {err}")
+        return None, None 
+    
+def visualize_metrics(history: tf.keras.callbacks.History, plot: bool = False):
+    """ 
+    History nesnesinde yer alan metriklerin gorsellestirmesini saglar
+    
+    Arguments:
+        history: 
+            Gorsellestirilecek metrikleri barindiran History nesnesi ornegi
+        
+        plot:
+            Gorsellestirme yapilip yapilmayacagi bilgisi
+    Returns:
+        Herhangi bir deger dondurmez
+    """
+    if history is None or not isinstance(history, tf.keras.callbacks.History):
+        logging.warning("[WARNING] 'history' object must be non-None History instance")
+        return 
+    
+    if not isinstance(plot, bool):
+        logging.warning("[WARNING] 'plot' must be a boolean")
+        return 
+    
+    if not hasattr(history, 'history'):
+        logging.warning("[WARNING] 'history' object must be have a 'history' attribute")
+        return 
+    
+    try:
+        if plot:
+            plt.figure()
+            plt.subplot(1, 2, 1)
+            plt.plot(history.history['accuracy'], label = "Training Accuracy", marker = 'o', color = 'green', lw = 1.5)
+            plt.plot(history.history['val_accuracy'], label = 'Validation Accuracy', marker = 'o', lw =1.5, color = 'mediumpurple')
+            plt.title("Training and Validation Accuracy", fontsize = 14, fontweight = 'bold')
+            plt.xlabel("Epoch")
+            plt.ylabel("Accuracy")
+            plt.grid(True)
+            plt.legend()
+            
+            # Loss values
+            
+            plt.subplot(1, 2, 2)
+            plt.plot(history.history['loss'], label = "Training Loss", marker = 'o', color = 'maroon', lw = 1.5)
+            plt.plot(history.history['val_loss'], label = 'Validation Loss', marker = 'o', lw =1.5, color = 'blue')
+            plt.title("Training and Validation Loss", fontsize = 14, fontweight = 'bold')
+            plt.xlabel("Epoch")
+            plt.ylabel("Loss")
+            plt.grid(True)
+            plt.legend()
+            
+            plt.tight_layout()
+            plt.show()
+            plt.close()
+        else:
+            logging.info("[INFO] Visualization is skipped because 'plot' parameter is set to False.")
+            return 
+    except Exception as err:
+        logging.error(f"[ERR] Visualization failed: {err}")
+        return         
+
+
+def make_predict(model: tf.keras.Model,
+                 test_images: DataFrameIterator,
+                 train_images: DataFrameIterator)->list:
+    
+    """ 
+    Egitilmis modeli kullanarak tahmin gerceklestirir.
+    
+    Arguments:
+        model: tf.keras.Model
+            Egitilmis model
+        
+        test_images: DataFrameIterator
+            Test verisi generator nesnesi
+        
+        train_images: DataFrameIterator
+            Egitim verisi generator nesnesi
+    
+    Returns:
+        pred_labels: list
+            Etiketli tahmin listesi
+    
+    """
+    if model is None or not isinstance(model, tf.keras.Model):
+        logging.warning("[WARNING] 'model' must be non-None Model instance")
+        return [] 
+    
+    if test_images is None or not isinstance(test_images,DataFrameIterator):
+        logging.warning("[WARNING] 'test_images' must be non-None DataFrameIterator instance")
+        return [] 
+    
+    if train_images is None or not isinstance(train_images,DataFrameIterator):
+        logging.warning("[WARNING] 'train_images' must be non-None DataFrameIterator instance")
+        return [] 
+    
+    if not hasattr(model, 'predict'):
+        logging.warning("[WARNING] 'model' object must be have a 'predict' attribute")
+        return []  
+    
+    if not hasattr(train_images, 'class_indices'):
+        logging.warning("[WARNING] 'train_images' must be have a 'class_indices' attribute")
+        return [] 
+    
+    try:
+        preds = model.predict(test_images)
+        
+        # En yuksek olasilikli sinifi dondurelim
+        pred_indices = np.argmax(preds, axis  = 1)
+        
+        # Key-Value degerlerini ters cevirelim
+        labels = {v : k for k, v in  train_images.class_indices.items()}
+        
+        pred_labels = [labels[k] for k in pred_indices]
+        
+        logging.info("[INFO] Predictions generated and mapped to labels.")
+        return pred_labels
+    except Exception as err:
+        logging.error(f"[ERR] Prediction mapping failed: {err}")
+        return []
+
+def visualize_predictions(
+    test_df: pd.DataFrame,
+    pred_labels:list,
+    ncols: int = 5,
+    nrows:int= 3,
+    num_samples: int = 10):
+  
+    """
+      Tahmin performansini gorsellestirir. Dogru tahmin edilenleri yesil, 
+    yanlis tahmin edilenleri kirmizi ile belirgin kilar
+
+    Arguments:
+        test_df: pd.DataFrame
+            Test veri seti
+        
+        pred_labels: list
+            Tahminde kullanilacak olan siniflarin tahmin etiketleri listesi
+        
+        num_samples: int
+            Gorsellestirilecek ornek sayisi (default : 10)
+        
+        nrows: int
+            Satir sayisi
+        
+        ncols: int
+            Sutun sayisi 
+
+    Returns:
+        Herhangi bir deger dondurmemektedir
+    
+    
+    """
+
+    if test_df is None or not isinstance(test_df, pd.DataFrame):
+        logging.warning("[WARNING] 'test_df' must be non-None Pandas DataFrame")
+        return 
+    
+    if not isinstance(num_samples, int) or (num_samples <=0):
+        logging.warning("[WARNING] 'num_samples' must be a positive integer")
+        return 
+    
+    if not isinstance(ncols, int) or (ncols <=0):
+        logging.warning("[WARNING] 'ncols' must be a positive integer")
+        return 
+    
+    if not isinstance(nrows, int) or (nrows <=0):
+        logging.warning("[WARNING] 'nrows' must be a positive integer")
+        return 
+    
+    
+    if pred_labels is None  or not isinstance(pred_labels, list):
+        logging.warning("[WARNING] 'pred_labels' must be a non-None list")
+        return 
+    
+    if len(pred_labels) == 0:
+        return 
+    
+    # Random index secelim
+    random_indices= np.random.randint(0, len(test_df), num_samples)
+    
+    plt.figure(figsize=(15, 8))
+ 
+    for i, idx in enumerate(random_indices):
+        plt.subplot(nrows, ncols , idx + 1)
+        
+        img_path = test_df.filepath.iloc[ax]
+        img = plt.imread(img_path)
+        plt.imshow(img)
+        
+        true_label = test_df.label.iloc[ax]
+        pred_label = pred_labels[idx]
+        color= 'green' if true_label == pred_label else 'red'
+        plt.title(f"True: {true_label}\nPred: {pred_label}", color=color, fontsize=10)
+        plt.axis('off')
+    plt.tight_layout()
+    plt.show()
+    
+
+def get_classification_report(y_test: list, 
+                              y_pred: list):
+    """
+    Siniflandirma raporunu getirir
+    
+    Arguments: 
+        y_test:
+            Gercek veriler
+        
+        y_pred:
+            Tahmin edilen veriler
+    
+    Returns:    
+        clf_report: str
+            Siniflandirma raporu
+
+    """
+    
+    if y_test is None or not isinstance(y_test, list):
+        logging.warning("[WARNING] 'y_test' must be non-None list")
+        return None 
+    
+    if y_pred is None or not isinstance(y_pred, list):
+        logging.warning("[WARNING] 'y_pred' must be non-None list")
+        return None 
+    
+    try:
+        clf_report = classification_report(y_test, y_pred)
+        logging.info("[INFO] Classification report generated successfully")
+        return clf_report
+    except Exception as err:
+        logging.error(f"[ERR] Classification report could not be generated: {err}")
+        return None 
+
+    
+
+
