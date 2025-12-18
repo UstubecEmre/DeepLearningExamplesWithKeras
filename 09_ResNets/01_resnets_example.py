@@ -21,6 +21,9 @@ import logging
 import warnings
 warnings.filterwarnings("ignore")
 
+#%% Project roots
+PROJECT_ROOT = Path(__file__).resolve().parent.parent # KERASDERINOGRENME
+MODELS_PATH = PROJECT_ROOT / "models"
 
 #%% 1.Load MNIST Dataset
 
@@ -109,8 +112,8 @@ def encode_targets(train_labels: np.ndarray,
         return None, None 
     
     try:
-        encoded_train_labels = to_categorical(train_labels, class_num)
-        encoded_test_labels = to_categorical(test_labels, class_num)
+        encoded_train_labels = to_categorical(train_labels, num_classes)
+        encoded_test_labels = to_categorical(test_labels, num_classes)
         
         logging.info(f"[INFO] Target encoding process completed successfully for {num_classes}")
         return encoded_train_labels, encoded_test_labels
@@ -119,7 +122,7 @@ def encode_targets(train_labels: np.ndarray,
         return None, None 
     
     
-def residual_block(x,
+def implement_residual_block(x,
                    filters: int = 64,
                    kernel_size : int = 3,
                    strides:int= 1):
@@ -132,7 +135,7 @@ def residual_block(x,
         kernel_size (int): Filtrelerin cekirdek boyutu
         strides (int): Ilk Konvolusyon katmaninda adim kaydirma miktari
         
-    Retuns:
+    Returns:
         x (tf.Tensor): Residual blok (Girdi ve ana yolun toplandigi aktivasyon cikisi.)
     
     """
@@ -164,7 +167,7 @@ def residual_block(x,
         # apply same operation
         x = Conv2D(filters, kernel_size = kernel_size, strides = 1, padding = 'same')(x)
         x = BatchNormalization()(x)
-        x = Activation('relu')(x)  
+        # x = Activation('relu')(x)  
     
         # Girdi verisi ile filtre sayisi esit mi?
         if strides > 1 or shortcut.shape[-1] != filters:
@@ -198,7 +201,7 @@ class ResNetModel(HyperModel):
         
         # Add residual blocks
         for i in range(hp.Int('num_blocks', min_value = 1, max_value = 3, step = 1)):
-            x = residual_block(x, hp.Int('res_filters_'+str(i), min_value = 32, max_value = 128, step = 32))
+            x = implement_residual_block(x, hp.Int('res_filters_'+str(i), min_value = 32, max_value = 128, step = 32))
         
         # siniflandirma katmani
         # duzlestir
@@ -477,4 +480,69 @@ def visualize_metrics(history: tf.keras.callbacks.History,
     except Exception as err:
         logging.error(f"[ERR] Visualization failed: {err}")
         return         
-            
+
+
+
+def run_resnets_full_pipeline():
+    
+    # 1. Load fashion mnist dataset
+    train_images, train_labels, test_images, test_labels = load_fashion_mnist_dataset()
+    
+    if train_images is None:
+        logging.warning("[WARNING] 'train_images' cannot be None. Pipeline failed!!!")
+        return None 
+    
+    # 2. Preprocess features and targets
+    preprocessed_train_images, preprocessed_test_images = preprocess_features(train_images= train_images, test_images= test_images)
+    
+    if preprocessed_train_images is None:
+        logging.warning("[WARNING] 'preprocessed_train_images' cannot be None. Pipeline failed!!!")
+        return None 
+    
+    encoded_train_labels, encoded_test_labels = encode_targets(train_labels= train_labels, test_labels= test_labels)
+    
+    if encoded_train_labels is None:
+        logging.warning("[WARNING] 'encoded_train_labels' cannot be None. Pipeline failed!!!")
+        return None 
+    
+    
+    # 3. Build 
+    model = ResNetModel()
+    
+    if model is None:
+        logging.warning("[WARNING] 'model' cannot be None. Pipeline failed")
+        return None 
+    
+    # 4. Generate tuner
+    tuner = generate_tuner(hypermodel= model,
+                           directory = MODELS_PATH / 'resnet_hyperparameter_tuning')
+    
+    if tuner is None:
+        logging.warning("[WARNING] 'tuner' cannot be None. Pipeline failed")
+        return None 
+
+    run_tuner_search(tuner= tuner,
+                     processed_train_images= preprocessed_train_images,
+                     encoded_train_labels= encoded_train_labels,
+                     validation_data= (preprocessed_test_images, encoded_test_labels),
+                     epochs = 5)
+    
+    best_model = find_best_model(tuner = tuner)
+    
+    if best_model is None:
+        logging.warning("[WARNING] 'best_model' cannot be None. Pipeline failed!!!")
+        return None 
+    
+    test_loss, test_accuracy = evaluate_model(best_model= best_model, 
+                                              processed_test_images= preprocessed_test_images,
+                                              encoded_test_labels=encoded_test_labels)
+    
+    if test_loss is None :
+        logging.warning("[WARNING] 'test_loss' cannot be None")
+        return None 
+    
+    print(f"Test Loss: {test_loss:.4f}, Test Accuracy: {test_accuracy:.4f}")
+
+
+if __name__ == '__main__':
+    run_resnets_full_pipeline()
