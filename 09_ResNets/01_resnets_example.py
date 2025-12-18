@@ -117,3 +117,68 @@ def encode_targets(train_labels: np.ndarray,
     except Exception as err:
         logging.error(f"[ERR] Target encoding failed: {err}")
         return None, None 
+    
+    
+def residual_block(x,
+                   filters: int = 64,
+                   kernel_size : int = 3,
+                   strides:int= 1):
+    """ 
+    Residual blok olusturmaktadir.
+    
+    Arguments:
+        x: Giris tensoru
+        filters (int): Konvolusyon katmaninda kullanilacak olan filtre sayisi
+        kernel_size (int): Filtrelerin cekirdek boyutu
+        strides (int): Ilk Konvolusyon katmaninda adim kaydirma miktari
+        
+    Retuns:
+        x (tf.Tensor): Residual blok (Girdi ve ana yolun toplandigi aktivasyon cikisi.)
+    
+    """
+    
+    if x is None:
+        logging.warning("[WARNING] 'x' cannot be None")
+        return None 
+    
+    if not isinstance(filters, int) or (filters <= 0):
+        logging.warning("[WARNING] 'filters' must be a positive integer")
+        return None 
+    
+    if not isinstance(kernel_size, int) or (kernel_size <= 0):
+        logging.warning("[WARNING] 'kernel_size' must be a positive integer")
+        return None 
+    
+    if not isinstance(strides, int) or (strides <= 0):
+        logging.warning("[WARNING] 'strides' must be a positive integer")
+        return None 
+    
+    try:
+        shortcut = x
+        # add first Conv2D Layer => BatchNormalization Layer => Activation Layer
+        x = Conv2D(filters, kernel_size = kernel_size, strides = strides , padding = 'same')(x)
+        x = BatchNormalization()(x)
+        x = Activation('relu')(x)
+        
+        
+        # apply same operation
+        x = Conv2D(filters, kernel_size = kernel_size, strides = 1, padding = 'same')(x)
+        x = BatchNormalization()(x)
+        x = Activation('relu')(x)  
+    
+        # Girdi verisi ile filtre sayisi esit mi?
+        if strides > 1 or shortcut.shape[-1] != filters:
+            # giris verisinin boyutunu esitlemek icin
+            shortcut = Conv2D(filters, kernel_size = 1, strides = strides, padding = 'same')(shortcut)
+            shortcut = BatchNormalization()(shortcut)
+        
+        x = Add()([x, shortcut])
+        x = Activation("relu")(x)
+        logging.info(f"[INFO] Residual block created succesfully. Filters: {filters}, Strides: {strides}")
+        return x
+    except Exception as err:
+        logging.error(f"[ERR] Residual block could not be created: {err}")
+        return None 
+
+
+
