@@ -10,16 +10,20 @@ Amac:
 #%% import required libraries
 import gymnasium as gym # reinforcement learning icin gelistirme ortami saglar
 import numpy as np
+import matplotlib.pyplot as plt
 import logging
 from collections import deque # ajanin bellegi icin
+
+
 
 from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import Dense
 from tensorflow.keras.optimizers import Adam
 import random
-
+import pygame
 from tqdm import tqdm
 
+logging.basicConfig(level=logging.INFO)
 
 #%% create Deep Q Learning Agent Class
 class DQLAgent:
@@ -141,7 +145,7 @@ class DQLAgent:
         
         # Bellekten rastgele batch_size kadar deneyim sec
         minibatch = random.sample(self.memory, batch_size)
-        
+        """ fit kullandigi icin her birini tek tek egitir, cok uzun suruyor. 1%| | 8/1000 [11:09<23:03:06, 83.66s/it] 
         for state, action, reward, next_state, done in minibatch:
             # Eger bitis durumu varsa, odulu dogrudan hedef aliriz
             if done:
@@ -158,8 +162,30 @@ class DQLAgent:
             
             # Modelin egitimini gerceklestir
             self.model.fit(state, train_target, epochs = 1, verbose = 0)
-             
+            """ 
+            
+        # Hiz icin NumPy arrayine donusturelim
+        states = np.array([i[0][0] for i in minibatch])  # [batch_size, 4]
+        actions = np.array([i[1] for i in minibatch]) # [batch_size]
+        rewards = np.array([i[2] for i in minibatch]) # [batch_size]
+        next_states = np.array([i[3][0] for i in minibatch]) # [batch_size, 4]
+        dones = np.array([i[4] for i in minibatch])  # [batch_size]
                         
+                        
+        # Gelecekteki tum Q degerlerini tek seferde tahmin etsin
+        targets = self.model.predict(states, verbose = 0)
+        next_q_values = self.model.predict(next_states, verbose = 0)
+        
+        # BELLMAN denklemi
+        for i in range(batch_size):
+            if dones[i]:
+                targets[i][actions[i]] = rewards[i] # eger bittiyse odule esitle
+            else:
+                targets[i][actions[i]] = rewards[i] + self.gamma * np.amax(next_q_values[i])
+        
+        # Bunlari tek seferde egitelim
+        self.model.fit(states, targets, epochs = 1, verbose = 0)
+        
     def adaptiveEpsGreedy(self):
         """
         Epsilonun zamanla azalmasini saglar (Kesif ve somuru dengesini saglar)
@@ -182,7 +208,8 @@ class DQLAgent:
 def train_dql_agent(env,
                     agent:DQLAgent,
                     batch_size: int = 32,
-                    episodes: int = 2):
+                    episodes: int = 2,
+                    visualize_scores: bool = False):
     
     """ 
     DQL Ajanini kullanarak egitim gerceklestirir.
@@ -192,7 +219,7 @@ def train_dql_agent(env,
         agent: Kullanilacak olan ajan
         batch_size: Yigin boyutu
         episodes: Bolumun kac tekrar gerceklestirecegi bilgisi (epoch)
-    
+        visualize_scores (bool): Skorlarin gorsellestirilip gorsellestirilmeyecegini belirtir
     Returns:
         agent: Egitilmis ajan bilgisi
     """
@@ -211,6 +238,10 @@ def train_dql_agent(env,
     
     if not isinstance(episodes, int) or (episodes <= 0):
         logging.warning("[WARNING] 'episodes' must be a positive integer")
+        return None
+    
+    if not isinstance(visualize_scores, bool):
+        logging.warning("[WARNING] 'visualize_scores' must be a boolean")
         return None
     """
     if not hasattr(action, "act"):
@@ -238,7 +269,7 @@ def train_dql_agent(env,
             logging.warning(f"[WARNING] 'agent' object lacks '{attr}' attribute")
             return None 
     
-    
+    scores = []
     try:  
         for e in tqdm(range(episodes)):
             # ortami sifirla ve baslangic durumunu al
@@ -254,8 +285,10 @@ def train_dql_agent(env,
                 
 
                 # ajanimiz ortamda bu eylemi uygular ve bu eylem sonucunda next_state, reward, done alir
-                (next_state, reward, done, _, _) = env.step(action)
+                (next_state, reward, terminated, truncated , info ) = env.step(action)
                 
+                done = terminated or truncated 
+                next_state = np.reshape(next_state, [1, agent.state_size])
                 # yapmis oldugu bu adimi yani eylemi ve bu eylem sonucu environment'den gelen bilgileri kaydeder
                 agent.remember(state, action, reward, next_state, done)
                 
@@ -274,8 +307,19 @@ def train_dql_agent(env,
                 
                 if done:
                     logging.info(f"[INFO]\nEpisode: {e}, Time: {t}")
-
+                    scores.append(t)
+                    break 
+                
         logging.info("[INFO] DQLAgent trained successfully")
+        
+        if visualize_scores:
+            plt.plot(scores, color = "darkorange", marker = 'o', lw = 1.5)
+            plt.title("Agent Development", fontsize = 14, fontweight = 'bold', color = 'dimgray')
+            plt.xlabel("Episode", fontsize = 12, fontweight = 'bold', color = 'black')
+            plt.ylabel("Score", fontsize = 12, fontweight = 'bold', color = 'black')
+            plt.tight_layout()
+            plt.show()
+            plt.close()
         return agent
     except Exception as err:
         logging.error(f"[ERR] DQLAgent could not be trained: {err}")
@@ -284,23 +328,24 @@ def train_dql_agent(env,
 
 #%% test 
 import time 
-def test_dql_agent(trained_model,
-                   env
+def test_dql_agent(trained_agent,
+                   env,
+                   visulize_test_scores: bool= False
                    ):
     
     """
     Egitilmis Deep Q Learning ajanini test eder
     
     Arguments:
-        trained_model: Egitilmis Deep Q Learning ajani
+        trained_agent: Egitilmis Deep Q Learning ajani
         env: Egitilecegi ortam
-    
+        visualize_test_scores (bool): Test skorlarini gorsellestirip gorsellestirmedigimiz
     Returns:
         Herhangi bir deger dondurmemektedir.
     
     """
     
-    if trained_model is None:
+    if trained_agent is None:
         logging.warning("[WARNING] 'trained_model' cannot be None")
         return 
     
@@ -308,7 +353,7 @@ def test_dql_agent(trained_model,
         logging.warning("[WARNING] 'trained_model' cannot be None")
         return 
     
-    if not hasattr(trained_model, 'act'):
+    if not hasattr(trained_agent, 'act'):
         logging.warning("[WARNING] 'trained_model' must to have an 'act' attribute")
         return
     
@@ -316,7 +361,8 @@ def test_dql_agent(trained_model,
         if not hasattr(env, attr):
             logging.warning(f"[WARNING] 'env' must to have an {attr} attribute")
             return          
-           
+    
+    test_scores = []       
     # Kesfi kapatirsak: Yani en iyi bildigini yapmasini istersek
     # original_epsilon = trained_model.epsilon
     # trained_model.epsilon = 0.0  # Rastgeleliği sıfırla
@@ -329,10 +375,11 @@ def test_dql_agent(trained_model,
         while True:
             env.render() # ortami gorsel olarak render et
             
-            action = trained_model.act(state)
+            action = trained_agent.act(state)
             
-            next_state, reward, done, _, _ = env.step(action) # eylemi uygula
+            next_state, reward, terminated, truncated, info = env.step(action) # eylemi uygula
             
+            done  = terminated or truncated
             next_state = np.reshape(next_state, [1, 4])
             state = next_state
             
@@ -345,11 +392,22 @@ def test_dql_agent(trained_model,
             
             if done:
                 logging.info(f"[INFO] Test is over. Total Score {time_t}:)")
+                test_scores.append(time_t)
                 break
+        if visulize_test_scores:
+            plt.plot(test_scores, color = "darkgreen", marker = "o", lw = 1.5, fontweight = "bold")
+            plt.title("Agent Development", fontsize = 14, color = "dimgray")
+            plt.xlabel("Episode", fontsize = 12, fontweight = 'bold', color = 'black')
+            plt.ylabel("Test Score", fontsize = 12, fontweight = 'bold', color = 'black')
+            plt.tight_layout()
+            plt.show()
+            plt.close()
             
     except Exception as err:
         logging.error(f"[ERR] Test failed: {err}")
         return 
     # finally:
         # trained_model.epsilon = original_epsilon
-        
+
+
+
