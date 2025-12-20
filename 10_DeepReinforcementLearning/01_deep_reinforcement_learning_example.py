@@ -10,7 +10,7 @@ Amac:
 #%% import required libraries
 import gymnasium as gym # reinforcement learning icin gelistirme ortami saglar
 import numpy as np
-
+import logging
 from collections import deque # ajanin bellegi icin
 
 from tensorflow.keras.models import Sequential
@@ -110,11 +110,14 @@ class DQLAgent:
         """
         
         # Eger rastgele uretilen sayi epsilondan kucukse rastgele eylem secilir (kesif)
+        
+        # Exploration (kesif)
         if random.uniform(0, 1) <= self.epsilon:
             return self.env.action_space.sample() # rastgele eylem sec
 
         
         # Model tarafindan tahmin edilen degerlere gore en iyi eylem secilir
+        # Exploitation (somuru)
         act_values = self.model.predict(state, verbose = 0)    
         best_act= np.argmax(act_values[0])
         
@@ -154,7 +157,7 @@ class DQLAgent:
             train_target[0][action] = target
             
             # Modelin egitimini gerceklestir
-            self.model.fit(state, train_target, verbose = 0)
+            self.model.fit(state, train_target, epochs = 1, verbose = 0)
              
                         
     def adaptiveEpsGreedy(self):
@@ -170,4 +173,183 @@ class DQLAgent:
         if self.epsilon > self.epsilon_min:
             self.epsilon = self.epsilon * self.epsilon_decay
             
+
+
+#%% gym environmenyt kullanarak dql ajanimizi baslatiyoruz
+
+
+
+def train_dql_agent(env,
+                    agent:DQLAgent,
+                    batch_size: int = 32,
+                    episodes: int = 2):
+    
+    """ 
+    DQL Ajanini kullanarak egitim gerceklestirir.
+    
+    Arguments:
+        env: Kullanilacak olan ortam
+        agent: Kullanilacak olan ajan
+        batch_size: Yigin boyutu
+        episodes: Bolumun kac tekrar gerceklestirecegi bilgisi (epoch)
+    
+    Returns:
+        agent: Egitilmis ajan bilgisi
+    """
+    if env is None:
+        logging.warning("[WARNING] 'env' cannot be None. It must be environmet")
+        return None 
+    
+    if agent is None or not isinstance(agent, DQLAgent):
+        logging.warning("[WARNING] 'agent' must be non-None DQLAgent instance")
+        return None 
+    
+    
+    if not isinstance(batch_size, int) or (batch_size <= 0):
+        logging.warning("[WARNING] 'batch_size' must be a positive integer")
+        return None 
+    
+    if not isinstance(episodes, int) or (episodes <= 0):
+        logging.warning("[WARNING] 'episodes' must be a positive integer")
+        return None
+    """
+    if not hasattr(action, "act"):
+        logging.warning("[WARNING] 'agent' object must be have to 'act' attribute")
+        return 
+    
+    if not hasattr(action, "remember"):
+        logging.warning("[WARNING] 'agent' object must be have to 'remember' attribute")
+        return 
+    
+    if not hasattr(action, "replay"):
+        logging.warning("[WARNING] 'agent' object must be have to 'replay' attribute")
+        return 
+    
+    if not hasattr(action, "adaptiveEpsGreedy"):
+        logging.warning("[WARNING] 'agent' object must be have to 'adaptiveEpsGreedy' attribute")
+        return 
+    
+    if not hasattr(env, 'step'):
+        logging.warning("[WARNING] 'env' object must be have to 'step' attribute")
+        return 
+    """ 
+    for attr in ["act", "remember", "replay", "adaptiveEpsGreedy"]:
+        if not hasattr(agent, attr):
+            logging.warning(f"[WARNING] 'agent' object lacks '{attr}' attribute")
+            return None 
+    
+    
+    try:  
+        for e in tqdm(range(episodes)):
+            # ortami sifirla ve baslangic durumunu al
+            state = env.reset()[0] # ortami sifirlamak
+            state = np.reshape(state, [1, 4])
+            
+            # t => Zaman adimini baslat
+            t = 0
+            # done olana kadar surdur
+            while True:
+                # ajan eylem secer
+                action = agent.act(state)
+                
+
+                # ajanimiz ortamda bu eylemi uygular ve bu eylem sonucunda next_state, reward, done alir
+                (next_state, reward, done, _, _) = env.step(action)
+                
+                # yapmis oldugu bu adimi yani eylemi ve bu eylem sonucu environment'den gelen bilgileri kaydeder
+                agent.remember(state, action, reward, next_state, done)
+                
+                # mevcut durumu gunceller
+                state = next_state
+                
+                # deneyimlerden yeniden oynatmayi baslatir (reply) => training
+                agent.replay(batch_size)
+                
+                # epsilonu set eder
+                agent.adaptiveEpsGreedy()
+                # zaman adimini artirir
+                
+                t = t + 1
+                # eger done ise dongutyu kirar ve bolum biter ve yeni bolume baslar
+                
+                if done:
+                    logging.info(f"[INFO]\nEpisode: {e}, Time: {t}")
+
+        logging.info("[INFO] DQLAgent trained successfully")
+        return agent
+    except Exception as err:
+        logging.error(f"[ERR] DQLAgent could not be trained: {err}")
+        return None 
+
+
 #%% test 
+import time 
+def test_dql_agent(trained_model,
+                   env
+                   ):
+    
+    """
+    Egitilmis Deep Q Learning ajanini test eder
+    
+    Arguments:
+        trained_model: Egitilmis Deep Q Learning ajani
+        env: Egitilecegi ortam
+    
+    Returns:
+        Herhangi bir deger dondurmemektedir.
+    
+    """
+    
+    if trained_model is None:
+        logging.warning("[WARNING] 'trained_model' cannot be None")
+        return 
+    
+    if env is None:
+        logging.warning("[WARNING] 'trained_model' cannot be None")
+        return 
+    
+    if not hasattr(trained_model, 'act'):
+        logging.warning("[WARNING] 'trained_model' must to have an 'act' attribute")
+        return
+    
+    for attr in ['act', 'reset', 'step']:
+        if not hasattr(env, attr):
+            logging.warning(f"[WARNING] 'env' must to have an {attr} attribute")
+            return          
+           
+    # Kesfi kapatirsak: Yani en iyi bildigini yapmasini istersek
+    # original_epsilon = trained_model.epsilon
+    # trained_model.epsilon = 0.0  # Rastgeleliği sıfırla
+
+    try:
+        state = env.reset()[0]
+        state = np.reshape(state, [1, 4])
+        
+        time_t = 0 # zaman adimini baslat
+        while True:
+            env.render() # ortami gorsel olarak render et
+            
+            action = trained_model.act(state)
+            
+            next_state, reward, done, _, _ = env.step(action) # eylemi uygula
+            
+            next_state = np.reshape(next_state, [1, 4])
+            state = next_state
+            
+            time_t += 1
+            if time_t % 10 == 0:
+                logging.info(f"[INFO] Time Step: {time_t}")
+            
+            
+            time.sleep(0.05) # 5 saniye duraklat
+            
+            if done:
+                logging.info(f"[INFO] Test is over. Total Score {time_t}:)")
+                break
+            
+    except Exception as err:
+        logging.error(f"[ERR] Test failed: {err}")
+        return 
+    # finally:
+        # trained_model.epsilon = original_epsilon
+        
