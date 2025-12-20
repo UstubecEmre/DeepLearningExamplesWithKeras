@@ -411,3 +411,40 @@ def test_dql_agent(trained_agent,
 
 
 
+def run_dql_pipeline():
+    
+    # Define environment 
+    train_env = gym.make("CartPole-v1")#,render_mode = "human")
+    
+    if train_env is None:
+        logging.warning("[WARNING] 'env' cannot be None. Pipeline failed")
+        return None 
+    
+    
+    agent = DQLAgent(env = train_env)
+
+    if agent is None:
+        logging.warning("[WARNING] 'agent' cannot be None. Pipeline failed!!!")
+        return None 
+    
+    trained_agent = train_dql_agent(env = train_env,
+                                    agent = agent,
+                                    batch_size= 32,
+                                    episodes= 1000,
+                                    visualize_scores= True)
+    
+    train_env.close()
+    
+    if trained_agent is None:
+        logging.warning("[WARNING] 'trained_agent' cannot be None. Pipeline failed!!!")
+        return None 
+    
+    
+    test_env = gym.make("CartPole-v1", render_mode = 'human')
+    test_dql_agent(trained_agent = trained_agent,
+                   env = test_env,
+                   visulize_test_scores= True)
+    test_env.close()
+    
+if __name__ == '__main__':
+    run_dql_pipeline()
