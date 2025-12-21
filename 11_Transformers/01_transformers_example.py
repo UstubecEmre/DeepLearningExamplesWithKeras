@@ -408,4 +408,103 @@ def train_transformer_model(transformer_model,
         return None 
 
 #%% Test model
+def evaluate_model(history,
+                   plot:bool = False):
+    
+    """ 
+    Egitilen modelde tutulan kayip ve dogruluk degerlerinin gorsellestirilmesini saglar
+    
+    Arguments:
+        history (tf.keras.callbacks.History): Kayip ve dogruluk degerini tutan egitilmis model
+        plot (bool): Gorsellestirmek istenip istenmedigi
+        
+    Returns:
+        Herhangi bir deger dondurmeyecektir
+    """
+    
+    if history is None:
+        logging.warning("[WARNING] 'history' cannot be None")
+        return 
+    
+    if not hasattr(history, 'history'):
+        logging.warning("[WARNING] 'history' object must be have a 'history' attribute")
+        return
+    
+    try:
+        if plot:
+            plt.figure()
+            plt.subplot(1, 2, 1)
+            plt.plot(history.history['loss'], marker = "o", lw = 1.5, color = "teal")
+            plt.plot(history.history['val_loss'], marker = "o", lw = 1.5, color = "yellow")
+            plt.title("Training and Validation Loss", fontsize= 14, fontweight = 'bold')
+            plt.xlabel("Epochs", fontweight  = 'bold', fontsize = 12)
+            plt.ylabel("Loss", fontweight = 'bold', fontsize = 12)
+            plt.legend()
+            plt.grid(True)
+            
+            
+            plt.subplot(1, 2, 2)
+            plt.plot(history.history['accuracy'], marker = "o", lw = 1.5, color = "green")
+            plt.plot(history.history['val_accuracy'], marker = "o", lw = 1.5, color = "darkstategray")
+            plt.title("Training and Validation Accuracy", fontsize= 14, fontweight = 'bold')
+            plt.xlabel("Epochs", fontweight  = 'bold', fontsize = 12)
+            plt.ylabel("Accuracy", fontweight = 'bold', fontsize = 12)
+            plt.legend()
+            plt.grid(True)
+            
+            plt.tight_layout()
+            plt.show()
+        else:
+            logging.warning("[WARNING] If you want to visualize, you should change 'plot' argument to 'True'")
+            return 
+    except Exception as err:
+        logging.error(f"[ERR] Visualization failed: {err}")
+        return  
+    
 
+def predict_sentiment(model,
+                      text,
+                      word_index,
+                      maxlen):
+    """ 
+    Duygu analizi sonucunu dondurur
+    Arguments:
+        model: Egitilmis model
+        text: Olumlu mu olumsuz mu durumu tahmin edilecek girdi
+        word_index: Kelime indexi
+        maxlen: Maksimum kelime boyutu
+    
+    Returns:
+        sentiment_score: Duygu skoru
+    """         
+    if model is None:
+        logging.warning("[WARNING] 'model' cannot be None")
+        return None 
+    
+    if text is None:
+        logging.warning("[WARNING] 'text' cannot be None")
+        return None 
+    
+    if word_index is None:
+        logging.warning("[WARNING] 'word_index' cannot be None")
+        return None 
+    
+    
+     
+    if not isinstance(maxlen, int) or (maxlen <= 0):
+        logging.warning("[WARNING] 'maxlen' must be a positive integer")
+        return None 
+    
+    try:
+        encoded_text = [word_index.get(word, 0) for word in text.lower().split()] # kelimeleri sayiya cevir
+        padded_text = pad_sequences([encoded_text], maxlen = maxlen ) # padding uygula
+        prediction = model.predict(padded_text) # model ile tahmin yap
+        sentiment_score = prediction[0][0]        
+        
+        if sentiment_score is not None:
+            label = "Positive :)" if sentiment_score > 0.5 else "Negative :("
+            logging.info(f"Text: {text} | Result: {label} | Score: {sentiment_score:.4f}")
+            return sentiment_score
+    except Exception as err:
+        logging.error(f"[ERR] Sentiment prediction failed: {err}")
+        return None 
