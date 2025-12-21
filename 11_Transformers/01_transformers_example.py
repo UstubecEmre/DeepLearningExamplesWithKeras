@@ -266,7 +266,146 @@ class TransformerModel(models.Model):
         return transformer_model
 
 
+#%% Train model
+def compile_transformer_model(transformer_model,
+                            num_layers: int = 4,
+                            embed_size: int = 64,
+                            num_heads:int = 4,
+                            input_dim: int = 10000,
+                            output_dim : int = 1,
+                            maxlen:int = 100,
+                            dropout_rate: float = 0.1):
+    """ 
+    Transformer modelin egitimini gerceklestirir
+    
+    Arguments:
+        transformer_model: Egitilecek olan model
+        num_layers (int): Katman sayisi
+        embed_size (int) : Girdi degeri
+        num_heads (int): Baslik sayisi
+        input_dim (int): Girdi katmani noron sayisi
+        output_dim (int): Cikti katmani noron sayisi
+        maxlen (int): Maksimum kelime uzunlugu
+        dropout_rate (float): Dropout katmani icin gerekli olan sonumlenecek noron orani
 
+    Returns:
+        transformer_model: Derlenmis Transformer modeli    
+    """  
+    if transformer_model is None:
+        logging.warning("[WARNING] 'transformer_model' cannot be None")
+        return None 
+    
+    
+    if not isinstance(num_layers, int) or (num_layers <= 0):
+        logging.warning("[WARNING] 'num_layers' must be a positive integer")
+        return None 
+    
+    if not isinstance(embed_size, int) or (embed_size <= 0):
+        logging.warning("[WARNING] 'embed_size' must be a positive integer")
+        return None 
+    
+    if not isinstance(num_heads, int) or (num_heads <= 0):
+        logging.warning("[WARNING] 'num_heads' must be a positive integer")
+        return None 
+    
+    if not isinstance(input_dim, int) or (input_dim <= 0):
+        logging.warning("[WARNING] 'input_dim' must be a positive integer")
+        return None 
+    
+    if not isinstance(output_dim, int) or (output_dim <= 0):
+        logging.warning("[WARNING] 'output_dim' must be a positive integer")
+        return None 
+    
+    if not isinstance(maxlen, int) or (maxlen <= 0):
+        logging.warning("[WARNING] 'maxlen' must be a positive integer")
+        return None 
+        
+    if not isinstance(dropout_rate, float) or not (0<dropout_rate<1):
+        logging.warning("[WARNING] 'dropout_rate' must be a float")
+        return None
+    
+    if not hasattr(transformer_model, 'build'):
+        logging.warning("[WARNING] 'transformer_model' must to have a 'build' attribute")
+        return None
+
+
+    try:
+        transformer_model.build(input_shape = (None, maxlen))
+        
+        # compile model 
+        transformer_model.compile(
+            optimizer = "adam",
+            loss = 'binary_crossentropy',
+            metrics = ['accuracy']
+        )
+        
+        transformer_model.summary()
+        return transformer_model
+    except Exception as err:
+        logging.error(f"[ERR] Transformer model could not be compiled: {err}")
+        return None 
+    
+def train_transformer_model(transformer_model,
+                            X_train_padded: np.ndarray,
+                            y_train : np.ndarray | list,
+                            validation_data : tuple,
+                            epochs: int = 5,
+                            batch_size : int = 256
+                             ):
+    """ 
+    Derlenmis modelin egitimini gerceklestirir.
+    
+    Arguments:
+        compiled_model: Derlenmis model
+        X_train_padded (np.ndarray): Kelime uzunlugu esitlenmis egitim seti oznitelik dizisi
+        y_train (np.ndarray |list): Egitim seti hedef degisken dizisi
+        validation_data (tuple): Dogrulama seti (ornegin (X_test_padded, y_test))
+        epochs: Egitim dongu sayisi
+        batch_size: Girdilerin kacarli islenecegi bilgisi
+        
+    Returns:
+        history: Egitilmis model
+    """
+    
+    if transformer_model is None:
+        logging.warning("[WARNING] 'compiled_model' cannot be None")
+    
+    if X_train_padded is None or not isinstance(X_train_padded, np.ndarray):
+        logging.warning("[WARNING] 'X_train_padded' must be non-None NumPy array")
+        return None 
+    
+    if y_train is None or not isinstance(y_train, np.ndarray):
+        logging.warning("[WARNING] 'y_train' must be non-None NumPy array or list")
+        return None 
+    
+    if not isinstance(validation_data, tuple) or len(validation_data) != 2:
+        logging.warning("[WARNING] 'validation_data' must be a tuple (like (X_test_padded, y_test))")
+        return None 
+    
+    if not isinstance(epochs, int) or (epochs <= 0):
+        logging.warning("[WARNING] 'epochs' must be a positive integer")
+        return None  
+    
+    if not isinstance(batch_size, int) or (batch_size <= 0):
+        logging.warning("[WARNING] 'batch_size' must be a positive integer")
+        return None  
+    
+    if not hasattr(transformer_model, 'fit'):
+        logging.warning("[WARNING] 'compiled_model' must be have a 'fit' attribute")
+        return None 
+    
+    try:
+        history = transformer_model.fit(X_train_padded,
+                                     y_train,
+                                     epochs = epochs,
+                                     batch_size = batch_size,
+                                     validation_data = validation_data)
+        
+        logging.info("[INFO] Model trained successfully")
+        return history 
+    except Exception as err:
+        logging.error(f"[ERR] Model could not be trained: {err}")
+        return None 
 
 #%% Test model
 
