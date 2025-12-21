@@ -495,6 +495,10 @@ def predict_sentiment(model,
         logging.warning("[WARNING] 'maxlen' must be a positive integer")
         return None 
     
+    if not hasattr(model, 'predict'):
+        logging.warning("[WARNING] 'model' object must be have a 'predict' attribute")
+        return None 
+     
     try:
         encoded_text = [word_index.get(word, 0) for word in text.lower().split()] # kelimeleri sayiya cevir
         padded_text = pad_sequences([encoded_text], maxlen = maxlen ) # padding uygula
@@ -508,3 +512,56 @@ def predict_sentiment(model,
     except Exception as err:
         logging.error(f"[ERR] Sentiment prediction failed: {err}")
         return None 
+    
+    
+def run_transformer_pipeline():
+    
+    # 1. Load dataset
+    X_train, y_train, X_test, y_test = load_imdb_dataset(num_words= 10000)
+    
+    if X_train is None:
+        logging.warning("[WARNING] 'X_train' cannot be None. Pipeline failed:(")
+        return None 
+    
+    # 2. Processed data
+    X_train_padded, X_test_padded = preprocess_features(X_train = X_train, X_test= X_test)
+    
+    if X_train_padded is None:
+        logging.warning("[WARNING] 'X_train_padded' cannot be None. Pipeline failed:(")
+        return None 
+    
+    # 3. Define transformer model
+    transformer_model = TransformerModel(num_layers= 2,
+                                         embed_size= 32,
+                                         num_heads= 2,
+                                         input_dim = 10000,
+                                         output_dim= 1,
+                                         dropout_rate= 0.2)
+    
+    if transformer_model is None:
+        logging.warning("[WARNING] 'transformer_model' cannot be None. Pipeline failed:(")
+        return None 
+    
+    # 4. Build and compile model
+    tranformer_model = compile_transformer_model(transformer_model= transformer_model,
+                                                 X_train_padded=X_train_padded,
+                                                 y_train=y_train,
+                                                 validation_data=(X_test_padded, y_test),
+                                                 epochs=3, # Test için düşük epoch
+                                                 batch_size=32
+                                                )
+    
+    word_index = imdb.get_word_index()
+    predict_sentiment(transformer_model, "This movie was amazing and I loved it", word_index, maxlen=100)
+    
+    # 5. Train model
+    history = train_transformer_model(transformer_model= transformer_model)
+    
+    if history is None:
+        logging.warning("[WARNING] 'history' cannot be None. Pipeline failed:(")
+        return None 
+    
+    evaluate_model(history= history, plot = True)
+    
+if __name__ == '__main__':
+    run_transformer_pipeline()
