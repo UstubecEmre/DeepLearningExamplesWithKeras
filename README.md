@@ -9,51 +9,52 @@ Bu proje, **BTK Akademi**'de yer alan, değerli eğitmenimiz **Kaan Can YILMAZ**
 ## **2. Proje Dizin Yapısı:**
 
 ```text
-KerasDerinOgrenme
-├── 01_ANN/
-│   └── 01_ann_example.py
-│
-├── 02_CNN/
-│   └── 01_cnn_example.py
-│
-├── 03_RNN/
-│   └── 01_rnn_example.py
-│
-├── 04_LSTM/
-│   └── 01_lstm_example.py
-│
-├── 05_GANs/
-│   └── 01_gans_example.py
-│
-├── 06_RBF/
-│   └── 01_radial_basis_function_example.py
-│
-├── 07_Autoencoders/
-│   └── 01_autoencoders_example.py
-│
-├── 08_TransferLearning/
-│   └── 01_transfer_learning_example.py
-│
-├── 09_ResNets/
-│   └── 01_resnets_example.py
-│
-├── 10_DeepReinforcementLearning/
-│   └── 01_deep_reinforcement_learning_example.py
-│
-├── 11_Transformers/
-│   └── 01_transformers_example.py
-│
-├── deeplearning_keras_env/
-│
-├── models/
-├── reports/
-├── notebooks/
-│
-├── .gitattributes
-├── .gitignore
-├── LICENSE
-├── README.md
-└── requirements.txt
+DeepLearningExamplesWithKeras
+└── KerasDerinOgrenme
+    ├── 01_ANN/
+    │   └── 01_ann_example.py
+    │
+    ├── 02_CNN/
+    │   └── 01_cnn_example.py
+    │
+    ├── 03_RNN/
+    │   └── 01_rnn_example.py
+    │
+    ├── 04_LSTM/
+    │   └── 01_lstm_example.py
+    │
+    ├── 05_GANs/
+    │   └── 01_gans_example.py
+    │
+    ├── 06_RBF/
+    │   └── 01_radial_basis_function_example.py
+    │
+    ├── 07_Autoencoders/
+    │   └── 01_autoencoders_example.py
+    │
+    ├── 08_TransferLearning/
+    │   └── 01_transfer_learning_example.py
+    │
+    ├── 09_ResNets/
+    │   └── 01_resnets_example.py
+    │
+    ├── 10_DeepReinforcementLearning/
+    │   └── 01_deep_reinforcement_learning_example.py
+    │
+    ├── 11_Transformers/
+    │   └── 01_transformers_example.py
+    │
+    ├── deeplearning_keras_env/
+    │
+    ├── models/
+    ├── reports/
+    ├── notebooks/
+    │
+    ├── .gitattributes
+    ├── .gitignore
+    ├── LICENSE
+    ├── README.md
+    └── requirements.txt
 ```
 
 ## **3. Projenin Kopyalanması ve Çalıştırılması:**
@@ -62,23 +63,34 @@ KerasDerinOgrenme
 
 ```bash
 git clone https://github.com/UstubecEmre/DeepLearningExamplesWithKeras.git
-cd KerasDerinOgrenme
+
+cd DeepLearningExamplesWithKeras # ana repoya geçiş
+
+cd KerasDerinOgrenme # repo içindeki ana klasöre geçiş
 ```
 
 ### **3.2. Sanal Ortamın Kurulması:**
 
 ```bash
+# windows için
 python -m venv deeplearning_keras_env
 deeplearning_keras_env/Scripts/activate
+pip install -r requirements.txt
+```
+
+```bash
+# linux ve macos için
+python -m venv deeplearning_keras_env
+source deeplearning_keras_env/bin/activate
 pip install -r requirements.txt
 ```
 
 ### **3.3. İstenilen Dosyanın Çalıştırılması:**
 
 ```bash
-# ornegin 01_ANN
-cd 01_ANN # (ilgili klasore cd ile gecis yap)
-python 01_ann_example.py # (ilgili py dosyasini calistir)
+# Örneğin 01_ANN
+cd 01_ANN # (ilgili klasöre cd ile geçiş yap)
+python 01_ann_example.py # (ilgili py dosyasını çalıştır)
 ```
 
 ## **4. Kullanılan Derin Öğrenme Algoritmaları:**
@@ -105,7 +117,7 @@ Dışarıdan indirilmesi gereken tek veri seti, suni ilaç resimlerinden oluşan
 
 Kaggle üzerinden indirmek isterseniz:
 
-[Pharmaceutical Drugs and Vitamins Synthetic Images]('https://www.kaggle.com/datasets/vencerlanz09/pharmaceutical-drugs-and-vitamins-synthetic-images')
+[Pharmaceutical Drugs and Vitamins Synthetic Images](https://www.kaggle.com/datasets/vencerlanz09/pharmaceutical-drugs-and-vitamins-synthetic-images)
 
 ## **6. Eğitim Kazanımları:**
 
@@ -129,6 +141,8 @@ Streamlit veya gradio ile görsel bir arayüz oluşturulabilir.
 İlk başlarda gerçekleştirilen fonksiyonlarda yer alan **docstring**'ler geliştirilebilir, tip kontrolleri eklenebilir.
 
 Eğer ki değerlendirme metrikleri, görselleştirmeler vb. eklenmek isterse bunlar için özel **kaydetme fonksiyonları** yazılabilir.
+
+CI/CD süreçlerini yönetebilmek amacıyla **Docker**, **Kubernetes** vb. teknolojiler kullanılabilir.
 
 ## **8. Geliştirici:**
 
