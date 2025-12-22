@@ -22,8 +22,23 @@ from tensorflow.keras.optimizers import Adam
 import random
 import pygame
 from tqdm import tqdm
+from pathlib import Path
 
 logging.basicConfig(level=logging.INFO)
+
+# Add important roots
+import os 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent # KERASDERINOGRENME
+MODELS_PATH = PROJECT_ROOT / "models"
+REPORTS_PATH = PROJECT_ROOT / 'reports'
+""" 
+if not REPORTS_PATH.exists():
+    os.makedirs(REPORTS_PATH, exist_ok= True)
+else:
+    logging.info("[INFO] REPORTS_PATH already exists")
+"""
+MODELS_PATH.mkdir(parents=True, exist_ok=True)
+REPORTS_PATH.mkdir(parents=True, exist_ok=True)
 
 #%% create Deep Q Learning Agent Class
 class DQLAgent:
@@ -318,6 +333,8 @@ def train_dql_agent(env,
             plt.xlabel("Episode", fontsize = 12, fontweight = 'bold', color = 'black')
             plt.ylabel("Score", fontsize = 12, fontweight = 'bold', color = 'black')
             plt.tight_layout()
+            # Kaydetmek istenirse => Rapor klasörüne kaydet
+            plt.savefig(REPORTS_PATH /"training_performance.png")
             plt.show()
             plt.close()
         return agent
@@ -357,7 +374,7 @@ def test_dql_agent(trained_agent,
         logging.warning("[WARNING] 'trained_model' must to have an 'act' attribute")
         return
     
-    for attr in ['act', 'reset', 'step']:
+    for attr in ['render', 'reset', 'step']:
         if not hasattr(env, attr):
             logging.warning(f"[WARNING] 'env' must to have an {attr} attribute")
             return          
@@ -395,7 +412,7 @@ def test_dql_agent(trained_agent,
                 test_scores.append(time_t)
                 break
         if visulize_test_scores:
-            plt.plot(test_scores, color = "darkgreen", marker = "o", lw = 1.5, fontweight = "bold")
+            plt.plot(test_scores, color = "darkgreen", marker = "o", lw = 1.5)
             plt.title("Agent Development", fontsize = 14, color = "dimgray")
             plt.xlabel("Episode", fontsize = 12, fontweight = 'bold', color = 'black')
             plt.ylabel("Test Score", fontsize = 12, fontweight = 'bold', color = 'black')
@@ -430,7 +447,7 @@ def run_dql_pipeline():
     trained_agent = train_dql_agent(env = train_env,
                                     agent = agent,
                                     batch_size= 32,
-                                    episodes= 1000,
+                                    episodes= 300, # 1000 egiitm suresi uzun
                                     visualize_scores= True)
     
     train_env.close()
@@ -439,6 +456,9 @@ def run_dql_pipeline():
         logging.warning("[WARNING] 'trained_agent' cannot be None. Pipeline failed!!!")
         return None 
     
+    # Modeli kaydetmek istersek
+    model_save_path = MODELS_PATH / "cartpole_transformer_v1.keras"
+    trained_agent.model.save(model_save_path)
     
     test_env = gym.make("CartPole-v1", render_mode = 'human')
     test_dql_agent(trained_agent = trained_agent,
