@@ -14,6 +14,15 @@ import matplotlib.pyplot as plt
 import logging
 logging.basicConfig(level=logging.INFO)
 
+from pathlib import Path 
+import os 
+
+#%% 
+import os 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent # KERASDERINOGRENME
+MODELS_PATH = PROJECT_ROOT / "models"
+REPORTS_PATH = PROJECT_ROOT / 'reports'
+
 #%% Load dataset
 def load_imdb_dataset(num_words:int = 10000):
     """ 
@@ -268,25 +277,13 @@ class TransformerModel(models.Model):
 
 #%% Train model
 def compile_transformer_model(transformer_model,
-                            num_layers: int = 4,
-                            embed_size: int = 64,
-                            num_heads:int = 4,
-                            input_dim: int = 10000,
-                            output_dim : int = 1,
-                            maxlen:int = 100,
-                            dropout_rate: float = 0.1):
+                            maxlen:int = 200):
     """ 
     Transformer modelin egitimini gerceklestirir
     
     Arguments:
         transformer_model: Egitilecek olan model
-        num_layers (int): Katman sayisi
-        embed_size (int) : Girdi degeri
-        num_heads (int): Baslik sayisi
-        input_dim (int): Girdi katmani noron sayisi
-        output_dim (int): Cikti katmani noron sayisi
         maxlen (int): Maksimum kelime uzunlugu
-        dropout_rate (float): Dropout katmani icin gerekli olan sonumlenecek noron orani
 
     Returns:
         transformer_model: Derlenmis Transformer modeli    
@@ -295,34 +292,10 @@ def compile_transformer_model(transformer_model,
         logging.warning("[WARNING] 'transformer_model' cannot be None")
         return None 
     
-    
-    if not isinstance(num_layers, int) or (num_layers <= 0):
-        logging.warning("[WARNING] 'num_layers' must be a positive integer")
-        return None 
-    
-    if not isinstance(embed_size, int) or (embed_size <= 0):
-        logging.warning("[WARNING] 'embed_size' must be a positive integer")
-        return None 
-    
-    if not isinstance(num_heads, int) or (num_heads <= 0):
-        logging.warning("[WARNING] 'num_heads' must be a positive integer")
-        return None 
-    
-    if not isinstance(input_dim, int) or (input_dim <= 0):
-        logging.warning("[WARNING] 'input_dim' must be a positive integer")
-        return None 
-    
-    if not isinstance(output_dim, int) or (output_dim <= 0):
-        logging.warning("[WARNING] 'output_dim' must be a positive integer")
-        return None 
-    
     if not isinstance(maxlen, int) or (maxlen <= 0):
         logging.warning("[WARNING] 'maxlen' must be a positive integer")
         return None 
-        
-    if not isinstance(dropout_rate, float) or not (0<dropout_rate<1):
-        logging.warning("[WARNING] 'dropout_rate' must be a float")
-        return None
+
     
     if not hasattr(transformer_model, 'build'):
         logging.warning("[WARNING] 'transformer_model' must to have a 'build' attribute")
@@ -338,7 +311,7 @@ def compile_transformer_model(transformer_model,
             loss = 'binary_crossentropy',
             metrics = ['accuracy']
         )
-        
+        logging.info("[INFO] Model compiled and summary generated.")
         transformer_model.summary()
         return transformer_model
     except Exception as err:
@@ -409,7 +382,8 @@ def train_transformer_model(transformer_model,
 
 #%% Test model
 def evaluate_model(history,
-                   plot:bool = False):
+                   plot:bool = False,
+                   save_fig: bool = False):
     
     """ 
     Egitilen modelde tutulan kayip ve dogruluk degerlerinin gorsellestirilmesini saglar
@@ -426,13 +400,23 @@ def evaluate_model(history,
         logging.warning("[WARNING] 'history' cannot be None")
         return 
     
+    if not isinstance(save_fig, bool):
+        logging.warning("[WARNING] 'save_fig' must be a boolean")
+        return 
+    
+    if not isinstance(plot, bool):
+        logging.warning("[WARNING] 'plot' must be a boolean")
+        return 
+    
     if not hasattr(history, 'history'):
         logging.warning("[WARNING] 'history' object must be have a 'history' attribute")
         return
     
     try:
-        if plot:
-            plt.figure()
+        if plot or save_fig:
+            
+            # Loss values
+            plt.figure(figsize= (12, 5))
             plt.subplot(1, 2, 1)
             plt.plot(history.history['loss'], marker = "o", lw = 1.5, color = "teal")
             plt.plot(history.history['val_loss'], marker = "o", lw = 1.5, color = "yellow")
@@ -442,7 +426,7 @@ def evaluate_model(history,
             plt.legend()
             plt.grid(True)
             
-            
+            # Accuracy values
             plt.subplot(1, 2, 2)
             plt.plot(history.history['accuracy'], marker = "o", lw = 1.5, color = "green")
             plt.plot(history.history['val_accuracy'], marker = "o", lw = 1.5, color = "darkstategray")
@@ -453,12 +437,25 @@ def evaluate_model(history,
             plt.grid(True)
             
             plt.tight_layout()
-            plt.show()
+            
+            # if save_fig True
+            
+            if save_fig:
+                save_path = REPORTS_PATH / "transformer_training_results.png"
+                plt.savefig(save_path)
+                logging.info(f"[INFO] Plot saved to {save_path}")
+            
+            # if plot => True 
+            if plot:
+                plt.show()
+            
+            plt.close()
+            
         else:
-            logging.warning("[WARNING] If you want to visualize, you should change 'plot' argument to 'True'")
+            logging.warning("[WARNING] If you want to visualize or save, you should change 'plot' argument to 'True'")
             return 
     except Exception as err:
-        logging.error(f"[ERR] Visualization failed: {err}")
+        logging.error(f"[ERR] Visualization / Saving failed: {err}")
         return  
     
 
@@ -532,8 +529,8 @@ def run_transformer_pipeline():
     
     # 3. Define transformer model
     transformer_model = TransformerModel(num_layers= 2,
-                                         embed_size= 32,
-                                         num_heads= 2,
+                                         embed_size= 64,
+                                         num_heads= 8,
                                          input_dim = 10000,
                                          output_dim= 1,
                                          dropout_rate= 0.2)
@@ -544,24 +541,42 @@ def run_transformer_pipeline():
     
     # 4. Build and compile model
     tranformer_model = compile_transformer_model(transformer_model= transformer_model,
-                                                 X_train_padded=X_train_padded,
-                                                 y_train=y_train,
-                                                 validation_data=(X_test_padded, y_test),
+                                                 num_layers= 2,
+                                                 embed_size = 64,
+                                                 num_heads= 8,
+                                                 input_dim= 10000,
+                                                 output_dim= 1,
                                                  epochs=3, # Test için düşük epoch
-                                                 batch_size=32
+                                                 batch_size=32,
+                                                 dropout_rate= 0.2,
+                                                 maxlen= 200
                                                 )
     
-    word_index = imdb.get_word_index()
-    predict_sentiment(transformer_model, "This movie was amazing and I loved it", word_index, maxlen=100)
-    
     # 5. Train model
-    history = train_transformer_model(transformer_model= transformer_model)
+    history = train_transformer_model(transformer_model= transformer_model,
+                                      X_train_padded=X_train_padded,
+                                      y_train=y_train,
+                                      validation_data=(X_test_padded, y_test),)
     
     if history is None:
         logging.warning("[WARNING] 'history' cannot be None. Pipeline failed:(")
         return None 
     
-    evaluate_model(history= history, plot = True)
+    
+    # 6. Save Model
+    model_save_path = MODELS_PATH / "transformer_imdb_model.keras"
+    MODELS_PATH.mkdir(parents= True, exist_ok= True )
+        
+    # kaydedelim
+    transformer_model.save(model_save_path)
+    logging.info(f"[INFO] Model saved successfully to: {model_save_path}")
+    
+    # 7. Evaluate and predict
+    evaluate_model(history= history, plot = True, save_fig= True)
+    
+    # Ornek tahminleme gerceklestir
+    word_index = imdb.get_word_index()
+    predict_sentiment(transformer_model, "This movie was amazing and I loved it", word_index, maxlen=100)
     
 if __name__ == '__main__':
     run_transformer_pipeline()
