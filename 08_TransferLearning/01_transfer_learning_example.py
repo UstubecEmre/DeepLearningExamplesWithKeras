@@ -41,6 +41,8 @@ warnings.filterwarnings("ignore")
 PROJECT_ROOT = Path(__file__).resolve().parent.parent # KERASDERINOGRENME
 MODELS_PATH = PROJECT_ROOT / "models"
 CHECKPOINT_PATH = MODELS_PATH / "pharmaceutical_drugs_and_vitamins_classification_model_checkpoint"
+REPORTS_PATH = PROJECT_ROOT / 'reports'
+REPORTS_PATH.mkdir(parents=True, exist_ok=True)
 
 
 def generate_image_df(folders_path: str|Path):
@@ -1160,7 +1162,7 @@ def run_transfer_learning_pipeline():
     save_images_and_report(
         history= history,
         clf_report= clf_report,
-        save_path= MODELS_PATH,
+        save_path= REPORTS_PATH,
         save= True 
     )
 if __name__ == '__main__':

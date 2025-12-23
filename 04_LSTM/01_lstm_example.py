@@ -16,6 +16,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import LabelEncoder
 from sklearn.metrics import classification_report
 
+from tensorflow.keras.losses import SparseCategoricalCrossentropy
 from tensorflow.keras.preprocessing.text import Tokenizer
 from tensorflow.keras.preprocessing.sequence import pad_sequences
 
@@ -79,16 +80,21 @@ def preprocessed_features(X, num_words: int = 10000, maxlen:int = 100):
         logging.warning("[WARNING] 'maxlen' argument must be a positive integer")
         return None 
     
+    
+    if not hasattr(Tokenizer(num_words=1), 'texts_to_sequences'):
+        logging.error("[ERR] Keras Tokenizer API is missing 'texts_to_sequences'. Check library version.")
+        return None
+    
     try:
         # logging.info()
         tokenizer = Tokenizer(num_words = num_words)
         tokenizer.fit_on_texts(X) 
         
-        X_sequences = tokenizer.text_to_sequences(X)
+        X_sequences = tokenizer.texts_to_sequences(X)
         X_padded = pad_sequences(X_sequences, maxlen = maxlen)
         return X_padded
     except Exception as err:
-        logging.error(f"[ERR] Preprocessing failed")
+        logging.error(f"[ERR] Preprocessing failed: {err}")
         return None 
     
 
@@ -103,7 +109,7 @@ def encode_targets(y):
         return y_encoded
     except Exception as err:
         logging.error(f"[ERR] Label encoding failed")
-        
+        return None 
 
 def train_and_test_split(X_padded, y_encoded, test_size : float = 0.2, random_state:int = 42):
     if X_padded is None:
@@ -211,6 +217,7 @@ def build_lstm_model(input_dim: int = 10000,
         model.add(LSTM(
             units = units,
             return_sequences = return_sequences
+            # kernel_regularizer=l2(0.001)
         ))
         
         # add Dropout layer
@@ -222,8 +229,8 @@ def build_lstm_model(input_dim: int = 10000,
         # compile model
         model.compile(
             optimizer = "adam",
-            loss = "sparse_categorical_crossentropy",
-            metrics = ["accuracy", f1_score]
+            loss =SparseCategoricalCrossentropy(), #old version, deprecated "sparse_categorical_crossentropy",
+            metrics = ["accuracy"] # , f1_score]
         )
         logging.info("[INFO] LSTM model builded successfully")
         return model 
@@ -296,7 +303,7 @@ def f1_score(y_true, y_pred):
         return None 
 
 def setup_early_stopping(monitor: str = "val_accuracy",
-                         patience: int = 5,
+                         patience: int = 3,
                          restore_best_weights: bool = True):
     
     if not isinstance(monitor, str):
@@ -449,12 +456,12 @@ def visualize_model_metrics(history,
     
     try:
         if plot:
-            sns.set_theme(style="whitegrid") # darkgrid
+            sns.set_theme(style="darkgrid") # whitegrid
             # plot Loss values
             plt.figure(figsize = (12, 8))
             plt.subplot(1, 2, 1)
             plt.plot(history.history['loss'], label  ="Traning Loss", color = "red", lw = 2, marker = "o")
-            plt.plot(history.history['val_loss'], label = "Validation Loss", color = "maroon", lw = 2, marker = "o")
+            plt.plot(history.history['val_loss'], label = "Validation Loss", color = "skyblue", lw = 2, marker = "s")
             plt.title("Training and Validation Loss")
             plt.xlabel("Epochs")
             plt.ylabel("Loss")
@@ -465,7 +472,7 @@ def visualize_model_metrics(history,
             
             plt.subplot(1, 2, 2)
             plt.plot(history.history['accuracy'], label = "Training Accuracy", lw = 2, color = "green", marker ="o")
-            plt.plot(history.history['val_accuracy'], label = "Validation Accuracy", color = "darkforestgreen", marker = "o", lw = 2)
+            plt.plot(history.history['val_accuracy'], label = "Validation Accuracy", color = "darkorange", marker = "s", lw = 2)
             plt.title("Training and Validation Accuracy")
             plt.xlabel("Epochs")
             plt.ylabel("Accuracy")
@@ -498,7 +505,7 @@ def run_full_lstm_pipeline():
 
     # 3. preprocessed features
     X_padded = preprocessed_features(X = X)
-    y_encoded = encode_targets(y )
+    y_encoded = encode_targets(y = y)
 
     if X_padded is None or y_encoded is None:
         logging.warning("[WARNING] 'X_padded' or 'y_encoded' cannot be None. Pipeline failed!")
@@ -544,7 +551,7 @@ def run_full_lstm_pipeline():
     
     # 9. Evaluate model (classification_report, loss, accuracy metrics, history.history)
     clf_report = report_classification(y_true= y_test,
-                                       y_pred = y_pred_proba)
+                                       y_pred = y_pred_classes)
     # print("Classification Report:\n",clf_report)
     loss, accuracy = evaluate_model(model = model,
                                     X_test= X_test,

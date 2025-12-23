@@ -489,10 +489,13 @@ def run_dql_pipeline():
     trained_agent.model.save(model_save_path)
     
     test_env = gym.make("CartPole-v1", render_mode = 'human')
-    test_dql_agent(trained_agent = trained_agent,
+    test_scores, test_score_avg = test_dql_agent(trained_agent = trained_agent,
                    env = test_env,
-                   visulize_test_scores= True)
+                   visulize_test_scores= True,
+                   num_episodes= 50)
+
     test_env.close()
+    # logging.info(f"Test Scores: {test_scores}, Average of Test Scores: {test_score_avg}")
     
 if __name__ == '__main__':
     run_dql_pipeline()

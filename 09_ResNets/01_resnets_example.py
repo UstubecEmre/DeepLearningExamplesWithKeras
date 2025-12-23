@@ -223,7 +223,7 @@ def generate_tuner(hypermodel: kt.HyperModel,
                    directory: str | Path,
                    project_name:str = "fashion_mnist_resnet",
                    objective: str = 'val_accuracy',
-                   max_trials : int = 10,
+                   max_trials : int = 10,# cok fazla oluyor, dilersen 3-5 arasi yapabilirsin
                    executions_per_trial: int = 1,
                    ) -> kt.RandomSearch:
     """ 

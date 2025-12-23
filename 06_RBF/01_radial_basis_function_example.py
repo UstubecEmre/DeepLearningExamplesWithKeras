@@ -375,7 +375,7 @@ def setup_early_stopping(monitor: str = 'val_loss',
     try:
         early_stopping = EarlyStopping(
             monitor = monitor,
-            patience = monitor,
+            patience = patience,
             restore_best_weights = restore_best_weights
 
         )

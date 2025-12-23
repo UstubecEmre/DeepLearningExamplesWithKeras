@@ -10,6 +10,9 @@ from tensorflow.keras import models, layers
 from tensorflow.keras.datasets import imdb
 from tensorflow.keras.preprocessing.sequence import pad_sequences
 
+
+from tensorflow.keras.callbacks import EarlyStopping, ModelCheckpoint
+
 import matplotlib.pyplot as plt 
 import logging
 logging.basicConfig(level=logging.INFO)
@@ -266,7 +269,7 @@ class TransformerModel(models.Model):
         
         """
         x = self.embedding(x)
-        for transformer in self.transformer_blocks:
+        for transformer in self.tranformer_blocks:
             x = transformer(x, training)
         
         x = self.global_avg_pooling(x)
@@ -318,10 +321,107 @@ def compile_transformer_model(transformer_model,
         logging.error(f"[ERR] Transformer model could not be compiled: {err}")
         return None 
     
+    
+def setup_early_stoppping(monitor: str = 'val_loss',
+                          patience:int = 3,
+                          restore_best_weights: bool = False):
+    
+    """ 
+    Erken durdurma callback'ini tanimlar.
+    
+    Argument:
+        monitor (str): Degerlendirme metrigi (default, 'val_loss')
+        patience (int): Kac adimda iyilesme olmazsa duracagi bilgisi
+        restore_best_weights (bool): En iyi agirliklari kaydetsin mi bilgisi
+    
+    Returns:
+        early_stopping (tf.keras.callbacks): EarlyStopping callback'inden turemis nesne
+    
+    """
+    
+    
+    if not isinstance(monitor, str):
+        logging.warning("[WARNING] 'monitor' must be a string")
+        return None 
+    
+    if not isinstance(patience, int) or (patience <= 0):
+        logging.warning("[WARNING] 'patience' must be a positive integer")
+        return None 
+    
+    if not isinstance(restore_best_weights, bool):
+        logging.warning("[WARNING] 'restore_best_weights' must be a boolean")
+        return None 
+   
+    try:
+        early_stopping = EarlyStopping(
+            monitor = monitor,
+            patience=  patience,
+            restore_best_weights = restore_best_weights
+        )
+        logging.info("[INFO] 'early_stopping' instance created successfully")
+        return early_stopping
+    
+    except Exception as err:
+        logging.error(f"[ERR] 'early_stopping' instance could not be created: {err}")
+        return None 
+
+
+def setup_model_checkpoint(filepath: str | Path,
+                           monitor: str = 'val_loss',
+                           save_best_only: bool = True):
+                           #save_weights_only: bool = False):
+    """ 
+    En iyi modeli kaydetmeyi saglar
+    
+    Arguments:
+        filepath (str | Path): Modelin kaydedilecegi dosya yolu
+        monitor (str) : Degerlendirme metrigi
+        save_best_only (bool): En iyi modelin kaydedilip kaydedilmeyecegi
+        save_weights_only (bool): En iyi agirliklarin kaydedilip kaydedilmeyecegi
+        
+    Returns:
+        model_checkpoint (tf.keras.callbacks): En iyi modeli kaydeder 
+
+    """
+    if not isinstance(filepath, (str, Path)):
+        logging.warning("[WARNING] 'filepath' must be a string or Path")
+        return None 
+    
+    if not isinstance(monitor, str):
+        logging.warning("[WARNING] 'monitor' must be a string")
+        return None 
+    
+    
+    if not isinstance(save_best_only, bool):
+        logging.warning("[WARNING] 'save_best_only' must be a boolean")
+        return None 
+   
+    """
+    if not isinstance(save_weights_only, bool):
+        logging.warning("[WARNING] 'save_weights_only' must be a boolean")
+        return None """
+    # filepath = Path(filepath)
+    
+    try:
+        model_checkpoint = ModelCheckpoint(
+            filepath = str(filepath),
+            monitor = monitor,
+            save_best_only = save_best_only
+            # save_weights_only = save_weights_only
+        )
+        
+        logging.info("[INFO] 'model_checkpoint' instance created succesfully")
+        return model_checkpoint
+    
+    except Exception as err:
+        logging.error(f"[ERR] 'model_checkpoint' could not be created: {err}")
+        return None 
+    
 def train_transformer_model(transformer_model,
                             X_train_padded: np.ndarray,
                             y_train : np.ndarray | list,
                             validation_data : tuple,
+                            callbacks_list: list,
                             epochs: int = 5,
                             batch_size : int = 256
                              ):
@@ -335,6 +435,7 @@ def train_transformer_model(transformer_model,
         validation_data (tuple): Dogrulama seti (ornegin (X_test_padded, y_test))
         epochs: Egitim dongu sayisi
         batch_size: Girdilerin kacarli islenecegi bilgisi
+        callbacks_list (list): Callback listesi
         
     Returns:
         history: Egitilmis model
@@ -349,6 +450,10 @@ def train_transformer_model(transformer_model,
     
     if y_train is None or not isinstance(y_train, np.ndarray):
         logging.warning("[WARNING] 'y_train' must be non-None NumPy array or list")
+        return None 
+    
+    if not isinstance(callbacks_list, list):
+        logging.warning("[WARNING] 'callback_list' must be a list")
         return None 
     
     if not isinstance(validation_data, tuple) or len(validation_data) != 2:
@@ -372,7 +477,8 @@ def train_transformer_model(transformer_model,
                                      y_train,
                                      epochs = epochs,
                                      batch_size = batch_size,
-                                     validation_data = validation_data)
+                                     validation_data = validation_data,
+                                     callbacks = callbacks_list)
         
         logging.info("[INFO] Model trained successfully")
         return history 
@@ -429,7 +535,7 @@ def evaluate_model(history,
             # Accuracy values
             plt.subplot(1, 2, 2)
             plt.plot(history.history['accuracy'], marker = "o", lw = 1.5, color = "green")
-            plt.plot(history.history['val_accuracy'], marker = "o", lw = 1.5, color = "darkstategray")
+            plt.plot(history.history['val_accuracy'], marker = "o", lw = 1.5, color = "#1f77b4")
             plt.title("Training and Validation Accuracy", fontsize= 14, fontweight = 'bold')
             plt.xlabel("Epochs", fontweight  = 'bold', fontsize = 12)
             plt.ylabel("Accuracy", fontweight = 'bold', fontsize = 12)
@@ -541,22 +647,21 @@ def run_transformer_pipeline():
     
     # 4. Build and compile model
     tranformer_model = compile_transformer_model(transformer_model= transformer_model,
-                                                 num_layers= 2,
-                                                 embed_size = 64,
-                                                 num_heads= 8,
-                                                 input_dim= 10000,
-                                                 output_dim= 1,
-                                                 epochs=3, # Test için düşük epoch
-                                                 batch_size=32,
-                                                 dropout_rate= 0.2,
                                                  maxlen= 200
                                                 )
     
+    
+    early_stopping = setup_early_stoppping()
+    checkpoint_file_path = MODELS_PATH / 'transformer_checkpoint.keras'
+    model_checkpoint = setup_model_checkpoint(filepath= checkpoint_file_path)
+    
+    callbacks_list= [early_stopping, model_checkpoint]
     # 5. Train model
     history = train_transformer_model(transformer_model= transformer_model,
                                       X_train_padded=X_train_padded,
                                       y_train=y_train,
-                                      validation_data=(X_test_padded, y_test),)
+                                      validation_data=(X_test_padded, y_test),
+                                      callbacks_list= callbacks_list)
     
     if history is None:
         logging.warning("[WARNING] 'history' cannot be None. Pipeline failed:(")
