@@ -1,0 +1,35 @@
+# Temel Derin Öğrenme
+tensorflow==2.15.0
+keras-tuner==1.4.0
+# Veri İşleme ve Analiz
+numpy==1.26.4
+pandas==2.2.0
+scikit-learn==1.4.0
+
+# Görselleştirme
+matplotlib==3.8.3
+seaborn==0.13.2
+
+# Model Kaydetme/Yükleme (Büyük Python nesneleri için)
+joblib==1.3.2
+
+
+# Uygulama Geliştirme ve Dağıtım
+streamlit==1.31.1
+
+# ML Yaşam Döngüsü Yönetimi
+mlflow==2.10.2
+
+tqdm==4.67.1
+# Veri Versiyonlama
+# dvc==3.48.1
+
+# (Opsiyonel: Eğer görüntü işleme gerçekleştirmek isterseniz)
+# opencv-python==4.9.0.80
+scikit-image==0.22.0 
+# (Opsiyonel: Eğer geliştirme ortamınız Jupyter ise)
+# jupyterlab==4.1.2
+
+# reinforcement learning 
+gymnasium==0.29.1
+pip install pygame==2.5.2
