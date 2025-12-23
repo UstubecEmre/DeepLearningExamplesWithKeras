@@ -1,69 +1,68 @@
 ################################## .gitignore files ##################################
 
-# virtual env
-deeplearning_keras_env
+
 # --- Python & Keras ---
+##################################
+# Python & Virtual Environments
+##################################
 __pycache__/
 *.py[cod]
 *$py.class
+
 .env
 .venv
 env/
 venv/
-bin/
-lib/
-develop-eggs/
-dist/
-eggs/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
+# virtual env
+deeplearning_keras_env/
 
-# --- Jupyter Notebook ---
-.ipynb_checkpoints
-*/.ipynb_checkpoints/*
+##################################
+# Jupyter
+##################################
+.ipynb_checkpoints/
 
-# --- Veri Setleri (Data) ---
-# IMDB veri setini kodla indirdiğin için repoda tutmana gerek yok
-data/
-*.csv
-*.json
+##################################
+# Data (downloaded via code)
+##################################
+#data/
+# *.csv
+# *.json
+# *.npz
+
+##################################
+# Model Artifacts (NOT versioned)
+##################################
+models/
+checkpoint
 *.h5
-*.npz
+*.keras
+*.ckpt
+*.ckpt.*
+*.data-*
+*.index
+*.joblib
 
-# --- Modeller ve Ağırlıklar ---
-# Eğer Git LFS kullanmayacaksan, model dosyalarını burada engellemelisiniz
-# Çünkü GitHub 100MB üzerindeki dosyalarda hata verir
-# models/*.keras
-# models/*.h5
-# checkpoint/
-
-# --- Loglar ve Raporlar ---
+##################################
+# Logs & Reports
+##################################
 *.log
 logs/
-.pytest_cache/
-htmlcov/
 reports/*.png
 reports/*.pdf
+.pytest_cache/
+htmlcov/
 
+##################################
+# Build / Packaging
+##################################
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
 
-# --- İşletim Sistemi Dosyaları ---
+##################################
+# OS Files
+##################################
 .DS_Store
 Thumbs.db
-
-# Models klasoru
-# Models içindeki gereksizleri engelle
-models/**/*.txt
-models/**/*.json
-models/**/*.joblib
-models/**/*.trial
-# models/**/hyperparameters/  # Eğer böyle bir alt klasör varsa
-
-**/trial/
-**/trials/
-
-models/resnet_hyperparameter_tuning/**/*.json
-models/resnet_hyperparameter_tuning/**/*.txt
