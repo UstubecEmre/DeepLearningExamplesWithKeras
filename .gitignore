@@ -32,15 +32,14 @@ deeplearning_keras_env/
 ##################################
 # Model Artifacts (NOT versioned)
 ##################################
-models/
-checkpoint
-*.h5
-*.keras
-*.ckpt
-*.ckpt.*
-*.data-*
+
+**/resnet_hyperparameter_tuning/
+**/imdb_rnn/
+**/checkpoint/
+
+# Geçici veri dosyalarını engelle (Hata veren dosyalar bunlardı)
+*.data-00000-of-00001
 *.index
-*.joblib
 
 ##################################
 # Logs & Reports

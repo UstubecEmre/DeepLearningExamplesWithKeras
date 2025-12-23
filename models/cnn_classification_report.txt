@@ -1,0 +1,16 @@
+              precision    recall  f1-score   support
+
+    Airplane       0.82      0.77      0.80      1000
+  Automobile       0.88      0.86      0.87      1000
+        Bird       0.78      0.49      0.61      1000
+         Cat       0.67      0.40      0.50      1000
+        Deer       0.66      0.71      0.69      1000
+         Dog       0.80      0.51      0.62      1000
+        Frog       0.51      0.96      0.67      1000
+       Horse       0.75      0.82      0.79      1000
+        Ship       0.87      0.87      0.87      1000
+       Truck       0.78      0.93      0.85      1000
+
+    accuracy                           0.73     10000
+   macro avg       0.75      0.73      0.73     10000
+weighted avg       0.75      0.73      0.73     10000
