@@ -347,37 +347,46 @@ def train_dql_agent(env,
 import time 
 def test_dql_agent(trained_agent,
                    env,
-                   visulize_test_scores: bool= False
-                   ):
+                   visulize_test_scores: bool= False,
+                   num_episodes:int = 10
+                   )->tuple:
     
     """
     Egitilmis Deep Q Learning ajanini test eder
     
     Arguments:
-        trained_agent: Egitilmis Deep Q Learning ajani
-        env: Egitilecegi ortam
-        visualize_test_scores (bool): Test skorlarini gorsellestirip gorsellestirmedigimiz
+        trained_agent (DQLAgent): Egitilmis Deep Q Learning ajani
+        env (gym.Env): Egitilecegi ortam
+        visualize_test_scores (bool, optional): Test skorlarini gorsellestirip gorsellestirmedigimiz
+        num_episodes (int, optional): Bolum sayisi (oyunun kac defa ajan tarafindan oynanacagi)
+        
     Returns:
-        Herhangi bir deger dondurmemektedir.
-    
+        tuple: (test_scores, test_score_avg)
+            - test_scores (list):  Ajanin diregi dusurmeden gecirdigi zamanlarin listesi
+            - test_score_avg (float): Ajanin bolum basina ortalama skoru
     """
     
     if trained_agent is None:
         logging.warning("[WARNING] 'trained_model' cannot be None")
-        return 
+        return None, None 
     
     if env is None:
-        logging.warning("[WARNING] 'trained_model' cannot be None")
-        return 
+        logging.warning("[WARNING] 'env' cannot be None")
+        return None, None 
+    
     
     if not hasattr(trained_agent, 'act'):
         logging.warning("[WARNING] 'trained_model' must to have an 'act' attribute")
-        return
+        return None, None 
     
     for attr in ['render', 'reset', 'step']:
         if not hasattr(env, attr):
             logging.warning(f"[WARNING] 'env' must to have an {attr} attribute")
-            return          
+            return None,None        
+    
+    if not isinstance(num_episodes, int) or (num_episodes <=0):
+        logging.warning(f"[WARNING] 'num_episodes' argument must be a positive integer")
+        return None, None 
     
     test_scores = []       
     # Kesfi kapatirsak: Yani en iyi bildigini yapmasini istersek
@@ -385,44 +394,63 @@ def test_dql_agent(trained_agent,
     # trained_model.epsilon = 0.0  # Rastgeleliği sıfırla
 
     try:
-        state = env.reset()[0]
-        state = np.reshape(state, [1, 4])
         
-        time_t = 0 # zaman adimini baslat
-        while True:
-            env.render() # ortami gorsel olarak render et
+        for episode in range(num_episodes):
+            state = env.reset()[0]
+            state = np.reshape(state, [1, 4])
             
-            action = trained_agent.act(state)
+            time_t = 0 # zaman adimini baslat
+            while True:
+                env.render() # ortami gorsel olarak render et
+                
+                action = trained_agent.act(state)
+                
+                next_state, reward, terminated, truncated, info = env.step(action) # eylemi uygula
+                
+                done  = terminated or truncated
+                next_state = np.reshape(next_state, [1, 4])
+                state = next_state
+                
+                time_t += 1
+                """if time_t % 10 == 0:
+                    logging.info(f"[INFO] Time Step: {time_t}")"""
+                    
+                if done:
+                    logging.info(f"[INFO] Episode: {episode+1}/{num_episodes}, Score: {time_t}")
+                    test_scores.append(time_t)
+                    break
+                
+                
+                time.sleep(0.01) # 1 saniye duraklat
             
-            next_state, reward, terminated, truncated, info = env.step(action) # eylemi uygula
+        # Calculate mean score    
+        test_score_avg = np.mean(test_scores)
+        logging.info(f"[COMPLETED] Test over. Mean Score: {test_score_avg}")
             
-            done  = terminated or truncated
-            next_state = np.reshape(next_state, [1, 4])
-            state = next_state
-            
-            time_t += 1
-            if time_t % 10 == 0:
-                logging.info(f"[INFO] Time Step: {time_t}")
-            
-            
-            time.sleep(0.05) # 5 saniye duraklat
-            
-            if done:
-                logging.info(f"[INFO] Test is over. Total Score {time_t}:)")
-                test_scores.append(time_t)
-                break
         if visulize_test_scores:
-            plt.plot(test_scores, color = "darkgreen", marker = "o", lw = 1.5)
-            plt.title("Agent Development", fontsize = 14, color = "dimgray")
-            plt.xlabel("Episode", fontsize = 12, fontweight = 'bold', color = 'black')
-            plt.ylabel("Test Score", fontsize = 12, fontweight = 'bold', color = 'black')
+            plt.plot(test_scores, color = "darkgreen", marker = "o", lw = 1.5, label = 'Episode Score')
+            
+            # Ortalama cizgisi
+            plt.axhline(y=test_score_avg, color='red', linestyle='--', linewidth=1.5, 
+                        label=f"Mean Score: {test_score_avg:.2d}")
+            
+            plt.title("DQL Agent: Test Performance Analysis", fontsize = 14, color = "black")
+            plt.xlabel("Test Episode", fontsize = 12, fontweight = 'bold', color = 'black')
+            plt.ylabel("Score", fontsize = 12, fontweight = 'bold', color = 'black')
+            
+            # Ortalama degeri metin olarak ekleyelim
+            plt.text(0, test_score_avg + 2, f' Avg: {test_score_avg:.2f}', color='red', fontweight='bold')
+            
+            plt.legend(loc = 'upper left')
+            plt.grid(True, linestyle = ':', alpha = 0.6)
             plt.tight_layout()
             plt.show()
             plt.close()
             
+        return test_scores, test_score_avg
     except Exception as err:
         logging.error(f"[ERR] Test failed: {err}")
-        return 
+        return None, None 
     # finally:
         # trained_model.epsilon = original_epsilon
 
